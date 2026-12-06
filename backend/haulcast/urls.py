@@ -9,7 +9,7 @@ from django.core.cache import cache
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.urls import path
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from . import planning, providers
 from .corridor import corridor_cells
@@ -29,7 +29,7 @@ def index(request):
     return FileResponse(page.open("rb"), content_type="text/html")
 
 
-@require_GET
+@require_safe
 @ensure_csrf_cookie
 def health(request):
     return JsonResponse({"status": "ok"})
