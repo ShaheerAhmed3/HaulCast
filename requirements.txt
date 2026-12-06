@@ -1,0 +1,5 @@
+Django>=5.2,<5.3
+gunicorn>=23,<24
+whitenoise>=6.9,<7
+timezonefinder>=8,<9
+tzdata>=2025.2

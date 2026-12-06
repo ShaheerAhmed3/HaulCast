@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: haulcast
+    runtime: python
+    plan: free
+    buildCommand: npm --prefix frontend ci && npm --prefix frontend run build && pip install -r requirements.txt && python backend/manage.py collectstatic --noinput
+    startCommand: gunicorn --chdir backend haulcast.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 6 --timeout 120
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: TOMTOM_API_KEY
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      - key: NODE_VERSION
+        value: 22.16.0

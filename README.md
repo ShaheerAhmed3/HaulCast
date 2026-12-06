@@ -1,0 +1,34 @@
+# HaulCast
+
+Weather-aware truck route planning for the contiguous United States. Compare routes by forecast risk at checkpoint arrival times and explore the corridor forecast from departure through +48 hours.
+
+## Run locally
+
+Use Python 3.12 or newer and Node 22. Create a local key file, install dependencies, build the frontend, and start Django.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+DJANGO_DEBUG=1 .venv/bin/python backend/manage.py runserver
+```
+
+Set `TOMTOM_API_KEY` in the server environment or in the ignored root `.env.local` file. Open [the local application](http://127.0.0.1:8000) and plan the editable Chicago–Indianapolis example. For frontend development, run `npm --prefix frontend run dev` with Django running.
+
+## Hosted deployment
+
+The [Render blueprint](render.yaml) builds the client and runs Django on one free HTTPS service. Set the TomTom key in Render’s secret environment. The blueprint generates the Django secret. The free service can take time to wake up after idle periods. Active trip snapshots expire when the service restarts or after their cache window.
+
+## Routing and weather
+
+TomTom is the primary truck router. Valhalla provides baseline routes on temporary primary failures. Open-Meteo provides weather and city/ZIP lookup. OpenFreeMap supplies the basemap and its attribution. The chosen cargo weight feeds weather risk rules. Truck routing uses a generic commercial vehicle profile. Checkpoints report estimated arrival weather, and the map timeline shows area-wide risk at the selected forecast hour.
+
+See the [decision log](docs/decisions.md) and [release checks](docs/release-and-walkthrough.md) for scoring rules, assumptions, verification and walkthrough details.
+
+## Tests
+
+```sh
+DJANGO_DEBUG=1 .venv/bin/python backend/manage.py test haulcast
+npm --prefix frontend run build
+```
