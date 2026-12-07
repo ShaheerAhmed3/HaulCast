@@ -1,4 +1,4 @@
-import { ArrowRight, CloudSun, LoaderCircle, MapPin, Route as RouteIcon, Truck } from "lucide-react"
+import { ArrowRight, CloudSunny, HalfMoon, MapPin, PathArrow, RefreshDouble, SunLight, Truck } from "iconoir-react"
 import { LazyMotion, LayoutGroup, MotionConfig } from "motion/react"
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import "@fontsource-variable/geist"
+import type { Theme } from "./theme"
 import "./styles.css"
 
 const TripMap = lazy(() => import("./TripMap").then(module => ({ default: module.TripMap })))
@@ -28,6 +28,7 @@ function inputDate(zone: string) {
 }
 
 function App() {
+  const [theme, setTheme] = useState<Theme>(() => document.documentElement.dataset.theme === "light" ? "light" : "dark")
   const [origin, setOrigin] = useState<Place | null>(chicago)
   const [destination, setDestination] = useState<Place | null>(indianapolis)
   const [departure, setDeparture] = useState(() => inputDate(chicago.zone))
@@ -57,6 +58,14 @@ function App() {
   const assessment = evaluation?.routes.find(r => r.id === routeId)
 
   useEffect(() => { void api("/api/health/").catch(() => {}) }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#1c1c1c" : "#ecebe4")
+    try {
+      localStorage.setItem("haulcast-theme", theme)
+    } catch {}
+  }, [theme])
 
   async function fetchWeather(trip: Plan, stage: "checkpoints" | "corridor", sequence: number, signal?: AbortSignal) {
     const showError = stage === "checkpoints" ? setWeatherError : setCorridorError
@@ -133,9 +142,19 @@ function App() {
     if (window.matchMedia("(max-width: 720px)").matches) setDetailsOpen(true)
   }
 
+  const nextTheme = theme === "dark" ? "light" : "dark"
   return <>
-    <header className="top"><div className="brand"><span className="brand-mark"><Truck size={21} /></span>HaulCast</div>
-      <span className="top-label">Truck route weather</span></header>
+    <header className="top">
+      <div className="brand"><span className="brand-mark"><Truck width={21} height={21} aria-hidden="true" /></span>HaulCast</div>
+      <div className="top-actions">
+        <span className="top-label">Truck route weather</span>
+        <Button type="button" variant="outline" size="sm" className="theme-toggle"
+          aria-label={`Switch to ${nextTheme} mode`} onClick={() => setTheme(nextTheme)}>
+          {theme === "dark" ? <SunLight aria-hidden="true" /> : <HalfMoon aria-hidden="true" />}
+          <span>{theme === "dark" ? "Light" : "Dark"}</span>
+        </Button>
+      </div>
+    </header>
     <main>
       <div className="workspace">
         <aside className="planner" aria-label="Trip planner">
@@ -156,17 +175,17 @@ function App() {
                   <SelectContent>{[10, 25, 50].map(n => <SelectItem key={n} value={String(n)}>{n} mi</SelectItem>)}</SelectContent>
                 </Select></div>
               <Button className="plan-button" type="submit" size="lg" disabled={busy && !plan}>
-                {busy && !plan ? "Finding routes…" : "Plan trip"}<ArrowRight size={17} />
+                {busy && !plan ? "Finding routes…" : "Plan trip"}<ArrowRight aria-hidden="true" />
               </Button>
             </form>
             {error && <Alert className="notice" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
             {plan && draft !== submitted && <p className="notice pending-edits" role="status">Changes not applied. These results still use the submitted trip.</p>}
           </section>
           <section className="comparison" aria-label="Trip results">
-            <div className="section-title"><RouteIcon size={19} /><h2>Route comparison</h2>
+            <div className="section-title"><PathArrow width={19} height={19} aria-hidden="true" /><h2>Route comparison</h2>
               {plan && <Button asChild variant="outline" size="sm" className="map-jump"><a href="#trip-map">View map</a></Button>}
             </div>
-            {!plan ? <div className="empty"><MapPin size={22} /><p>{busy ? "Finding truck routes…" : "Plan the example trip or enter your own two places to compare routes."}</p></div> : <>
+            {!plan ? <div className="empty"><MapPin width={22} height={22} aria-hidden="true" /><p>{busy ? "Finding truck routes…" : "Plan the example trip or enter your own two places to compare routes."}</p></div> : <>
               <p className="trip-summary">{plan.origin.name} to {plan.destination.name}<br />
                 {localTime(plan.departure, plan.origin.zone)} · {plan.load.toLocaleString()} lb · {plan.spacing} mi intervals<br />
                 {plan.provider}{plan.provider === "Valhalla" ? " · baseline driving estimates" : " · departure-aware routing"}</p>
@@ -196,16 +215,16 @@ function App() {
         </aside>
         <section className="map-panel" id="trip-map" aria-labelledby="corridor-title">
           <div className="map-heading">
-            <div className="section-title"><span className="map-symbol"><CloudSun size={19} /></span>
+            <div className="section-title"><span className="map-symbol"><CloudSunny width={19} height={19} aria-hidden="true" /></span>
               <div><h2 id="corridor-title">Corridor forecast</h2>
                 {plan && <p className="map-meta">{plan.origin.name} <span aria-hidden="true">→</span><span className="sr-only"> to </span> {plan.destination.name}</p>}
               </div>
             </div>
-            {plan && <span className="map-count"><RouteIcon size={14} />{plan.routes.length} {plan.routes.length === 1 ? "route" : "routes"}</span>}
+            {plan && <span className="map-count"><PathArrow width={14} height={14} aria-hidden="true" />{plan.routes.length} {plan.routes.length === 1 ? "route" : "routes"}</span>}
           </div>
           <Suspense fallback={<div className="map-area map-loading" role="status">
-            <LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" /> Loading map…
-          </div>}><TripMap plan={plan} evaluation={evaluation} corridor={corridor} routeId={routeId} hour={hour}
+            <RefreshDouble width={18} height={18} aria-hidden="true" className="motion-safe:animate-spin" /> Loading map…
+          </div>}><TripMap theme={theme} plan={plan} evaluation={evaluation} corridor={corridor} routeId={routeId} hour={hour}
             checkpointIndex={checkpointIndex} focusPoint={focusPoint} onRoute={selectRoute}
             onCheckpoint={index => inspectCheckpoint(routeId, index)} onCell={setCellIndex} /></Suspense>
           {route && <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>

@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from "react"
+import { Minus, Plus } from "iconoir-react"
 import maplibre, { type FilterSpecification, type GeoJSONSource } from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
 import "maplibre-gl/dist/maplibre-gl.css"
-import { colors, selectionColor, type Corridor, type Evaluation, type Plan, type Point } from "./api"
+import { Button } from "@/components/ui/button"
+import { colors, type Corridor, type Evaluation, type Plan, type Point } from "./api"
+import type { Theme } from "./theme"
 
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] }
 
 const interactiveLayers = ["checkpoints", "selected-route", "route-lines", "weather"]
+const basemap = {
+  light: { style: "positron", route: "#1c1c1c", casing: "#fafaff", alternate: "#62676b" },
+  dark: { style: "dark", route: "#fafaff", casing: "#1c1c1c", alternate: "#a7afb5" },
+}
+const styleUrl = (theme: Theme) => `https://tiles.openfreemap.org/styles/${basemap[theme].style}`
 
-export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, focusPoint, hour, onRoute, onCheckpoint, onCell }: {
+export function TripMap({ theme, plan, evaluation, corridor, routeId, checkpointIndex, focusPoint, hour, onRoute, onCheckpoint, onCell }: {
+  theme: Theme
   plan: Plan | null; evaluation: Evaluation | null; corridor: Corridor | null; routeId: string; hour: number
   checkpointIndex: number
   focusPoint: { point: Point } | null
@@ -16,7 +25,12 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
 }) {
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<maplibre.Map | null>(null)
-  const [ready, setReady] = useState(false)
+  const styleTheme = useRef(theme)
+  const fittedTrip = useRef<string | null>(null)
+  const appliedFocus = useRef<typeof focusPoint>(null)
+  const styleRevision = useRef(0)
+  const [loadedStyle, setLoadedStyle] = useState<{ theme: Theme; revision: number } | null>(null)
+  const ready = loadedStyle?.theme === theme ? loadedStyle.revision : 0
   const [unavailable, setUnavailable] = useState(false)
   const actions = useRef({ onRoute, onCheckpoint, onCell })
   useEffect(() => { actions.current = { onRoute, onCheckpoint, onCell } }, [onRoute, onCheckpoint, onCell])
@@ -25,7 +39,7 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
     if (!element.current) return
     let instance: maplibre.Map
     try {
-      instance = new maplibre.Map({ container: element.current, style: "https://tiles.openfreemap.org/styles/positron",
+      instance = new maplibre.Map({ container: element.current, style: styleUrl(styleTheme.current),
         center: [-87.1, 40.92], zoom: 6.1, minZoom: 2, maxZoom: 16, scrollZoom: false,
         dragRotate: false, pitchWithRotate: false, pixelRatio: Math.min(window.devicePixelRatio, 1.5) })
     } catch {
@@ -33,9 +47,25 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
       return
     }
     map.current = instance
-    instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right")
     instance.on("error", () => { if (!instance.getSource("routes")) setUnavailable(true) })
+    instance.on("click", event => {
+      if (!instance.getLayer("checkpoints")) return
+      const [hit] = instance.queryRenderedFeatures(event.point, { layers: interactiveLayers })
+      if (hit?.layer.id === "checkpoints") actions.current.onCheckpoint(hit.properties.index)
+      if (hit?.layer.id === "route-lines" || hit?.layer.id === "selected-route") actions.current.onRoute(hit.properties.id)
+      if (hit?.layer.id === "weather") actions.current.onCell(hit.properties.index)
+    })
     instance.on("style.load", () => {
+      const { route, casing, alternate } = basemap[styleTheme.current]
+      const layers = instance.getStyle().layers
+      const firstLabel = layers.find(layer => layer.type === "symbol")?.id
+      if (styleTheme.current === "dark") {
+        for (const layer of layers) {
+          if (layer.type === "symbol" && layer["source-layer"] === "place") {
+            instance.setPaintProperty(layer.id, "text-color", "#aeb1ad")
+          }
+        }
+      }
       for (const id of ["weather", "routes", "checkpoints"]) {
         instance.addSource(id, { type: "geojson", data: empty })
       }
@@ -44,7 +74,7 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
           "fill-color": ["coalesce", ["feature-state", "color"], colors[5]],
           "fill-opacity": ["coalesce", ["feature-state", "opacity"], 0],
           "fill-opacity-transition": { duration: 0 },
-        } })
+        } }, firstLabel)
       const size = 8
       const stripe = new Uint8Array(size * size * 4)
       for (let y = 0; y < size; y++) {
@@ -57,39 +87,41 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
         layout: { visibility: "none" },
         paint: { "fill-pattern": "forecast-incomplete",
           "fill-opacity": ["coalesce", ["feature-state", "hatch"], 0],
-          "fill-opacity-transition": { duration: 0 } } })
+          "fill-opacity-transition": { duration: 0 } } }, firstLabel)
       instance.addLayer({ id: "route-background", type: "line", source: "routes",
-        paint: { "line-color": "#ffffff", "line-width": 5 } })
+        paint: { "line-color": casing, "line-width": 5 } })
       instance.addLayer({ id: "route-lines", type: "line", source: "routes",
-        paint: { "line-color": "#657c92", "line-width": 3 } })
+        paint: { "line-color": alternate, "line-width": 3 } })
       instance.addLayer({ id: "selected-route-background", type: "line", source: "routes",
-        filter: ["==", ["get", "id"], ""], paint: { "line-color": "#ffffff", "line-width": 8 } })
+        filter: ["==", ["get", "id"], ""], paint: { "line-color": casing, "line-width": 8 } })
       instance.addLayer({ id: "selected-route", type: "line", source: "routes",
-        filter: ["==", ["get", "id"], ""], paint: { "line-color": selectionColor, "line-width": 5 } })
+        filter: ["==", ["get", "id"], ""], paint: { "line-color": route, "line-width": 5 } })
       instance.addLayer({ id: "selected-checkpoint", type: "circle", source: "checkpoints",
         filter: ["==", ["get", "index"], -1],
-        paint: { "circle-radius": 10, "circle-color": "#fff", "circle-stroke-color": selectionColor, "circle-stroke-width": 2 } })
+        paint: { "circle-radius": 10, "circle-color": casing, "circle-stroke-color": route, "circle-stroke-width": 2 } })
       instance.addLayer({ id: "checkpoints", type: "circle", source: "checkpoints",
         paint: { "circle-radius": 5, "circle-color": ["get", "color"],
-          "circle-stroke-width": 2, "circle-stroke-color": ["case", ["get", "incomplete"], colors[5], "#fff"] } })
-      instance.on("click", event => {
-        const [hit] = instance.queryRenderedFeatures(event.point, { layers: interactiveLayers })
-        if (hit?.layer.id === "checkpoints") actions.current.onCheckpoint(hit.properties.index)
-        if (hit?.layer.id === "route-lines" || hit?.layer.id === "selected-route") actions.current.onRoute(hit.properties.id)
-        if (hit?.layer.id === "weather") actions.current.onCell(hit.properties.index)
-      })
-      // Camera gestures run entirely inside MapLibre. Hover queries add work on every drag event.
-      setReady(true)
+          "circle-stroke-width": 2, "circle-stroke-color": ["case", ["get", "incomplete"], colors[5], casing] } })
+      setLoadedStyle({ theme: styleTheme.current, revision: ++styleRevision.current })
       setUnavailable(false)
     })
     return () => { instance.remove(); map.current = null }
   }, [])
 
   useEffect(() => {
-    if (!ready || !map.current || !plan) return
+    if (!map.current || styleTheme.current === theme) return
+    styleTheme.current = theme
+    setLoadedStyle(null)
+    setUnavailable(false)
+    map.current.setStyle(styleUrl(theme), { diff: false })
+  }, [theme])
+
+  useEffect(() => {
+    if (!ready || !map.current || !plan || fittedTrip.current === plan.id) return
     const bounds = new maplibre.LngLatBounds()
     for (const route of plan.routes) for (const coord of route.coordinates) bounds.extend(coord)
     map.current.fitBounds(bounds, { padding: 56, duration: 0, maxZoom: 12 })
+    fittedTrip.current = plan.id
   }, [ready, plan])
 
   useEffect(() => {
@@ -115,7 +147,8 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
 
   useEffect(() => {
     const instance = map.current
-    if (!ready || !instance || !focusPoint) return
+    if (!ready || !instance || !focusPoint || appliedFocus.current === focusPoint) return
+    appliedFocus.current = focusPoint
     const { x, y } = instance.project(focusPoint.point)
     const { clientWidth, clientHeight } = instance.getCanvas()
     if (x < 16 || x > clientWidth - 16 || y < 16 || y > clientHeight - 16) {
@@ -170,6 +203,12 @@ export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, 
 
   return <div className="map-area">
     <div className="map-canvas" ref={element} aria-label="Interactive trip map" />
+    <div className="map-controls" role="group" aria-label="Map zoom">
+      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" disabled={!ready}
+        onClick={() => map.current?.zoomIn()}><Plus aria-hidden="true" /></Button>
+      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" disabled={!ready}
+        onClick={() => map.current?.zoomOut()}><Minus aria-hidden="true" /></Button>
+    </div>
     {unavailable && <div className="map-notice" role="status">Map unavailable. Route details remain available.</div>}
   </div>
 }

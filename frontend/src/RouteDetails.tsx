@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, ShieldAlert } from "lucide-react"
+import { Activity, ArrowUpRight, NavArrowLeft, NavArrowRight, WarningCircle, ShieldAlert } from "iconoir-react"
 import * as m from "motion/react-m"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -77,7 +77,7 @@ export function RouteCard({ route, assessment, active, winner, tied, onSelect, o
       <span className="route-option-title"><strong>Route {route.id}</strong>
         {winner && <Badge>{tied ? "Tied for first" : "Recommended"}</Badge>}
         {assessment?.status === "blocked" && <Badge variant="outline" className="blocked-badge"><ShieldAlert />No Travel</Badge>}
-        {assessment?.status === "incomplete" && <Badge variant="secondary"><CircleAlert />Incomplete</Badge>}
+        {assessment?.status === "incomplete" && <Badge variant="secondary"><WarningCircle />Incomplete</Badge>}
       </span>
       <span className="route-stats">{duration(route.seconds)} <small>{miles(route.meters)} mi</small></span>
       <small>{assessment ? anyWeather ? `${assessment.complete}/${route.checkpoints.length} checkpoints fully forecast`
@@ -121,7 +121,7 @@ export function RiskStrip({ route, assessment, selected, onSelect }: {
   return <section className="risk-profile" aria-label="Estimated route exposure">
     <div className="risk-header">
       <div className="risk-heading">
-        <Activity size={19} aria-hidden="true" />
+        <Activity width={19} height={19} aria-hidden="true" />
         <div><h3>Estimated exposure</h3><p>Route {route.id} · Weather at checkpoint arrival</p></div>
       </div>
       <dl className="risk-totals">
@@ -163,9 +163,9 @@ export function RiskStrip({ route, assessment, selected, onSelect }: {
       </div>
       <div className="exposure-navigation" role="group" aria-label="Exposure checkpoints">
         <Button type="button" variant="outline" size="icon-sm" aria-label="Previous exposure checkpoint" disabled={selected === 0}
-          onClick={() => onSelect(selected - 1)}><ChevronLeft /></Button>
+          onClick={() => onSelect(selected - 1)}><NavArrowLeft /></Button>
         <Button type="button" variant="outline" size="icon-sm" aria-label="Next exposure checkpoint" disabled={selected === route.checkpoints.length - 1}
-          onClick={() => onSelect(selected + 1)}><ChevronRight /></Button>
+          onClick={() => onSelect(selected + 1)}><NavArrowRight /></Button>
       </div>
     </div>}
   </section>

@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test"
 import { mockTrip } from "./fixture"
 
 test.beforeEach(async ({ page }) => {
-  await page.route("https://tiles.openfreemap.org/styles/positron", route => route.fulfill({
+  await page.route("https://api.fontshare.com/v2/css?**", route => route.fulfill({ contentType: "text/css", body: "" }))
+  await page.route("https://tiles.openfreemap.org/styles/*", route => route.fulfill({
     json: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#ecede7" } }] },
   }))
 })
@@ -16,7 +17,7 @@ test("recommendation opens its evidence and scrubbing preserves the arrival fore
   await page.getByRole("button", { name: "Plan trip" }).click()
   await expect(page.getByText(/25 fewer estimated Severe miles/)).toBeVisible()
   await expect(page.getByRole("button", { name: /Route 2 Recommended/ })).toHaveAttribute("aria-pressed", "true")
-  expect(await page.locator(".route-card.selected").evaluate(card => getComputedStyle(card, "::after").animationName))
+  expect(await page.locator(".route-card.selected").evaluate(card => getComputedStyle(card).animationName))
     .toBe("route-border-sweep")
   await page.getByRole("button", { name: "Show checkpoint on Route 3" }).click()
   await expect(page.getByRole("combobox", { name: "Checkpoint · Route 3" })).toHaveText("Mile 50")
@@ -57,7 +58,7 @@ test("phone details close to their trigger and keep the selected checkpoint", as
   await page.getByRole("button", { name: "Plan trip" }).click()
   const selectedCard = page.locator(".route-card.selected")
   await expect(selectedCard).toBeVisible()
-  expect(await selectedCard.evaluate(card => getComputedStyle(card, "::after").animationName)).toBe("none")
+  expect(await selectedCard.evaluate(card => getComputedStyle(card).animationName)).toBe("none")
   const trigger = page.getByRole("button", { name: "Checkpoint details" })
   await expect(page.getByRole("link", { name: "View map" })).toHaveAttribute("href", "#trip-map")
   await trigger.click()
@@ -76,6 +77,8 @@ test("city search accepts a keyboard selection from provider results", async ({ 
   await page.goto("/")
   const origin = page.getByRole("combobox", { name: "From" })
   await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeFocused()
+  await page.keyboard.press("Tab")
   await expect(origin).toBeFocused()
   const focusStyles = () => origin.evaluate(input => {
     const control = getComputedStyle(input)
@@ -83,7 +86,7 @@ test("city search accepts a keyboard selection from provider results", async ({ 
     return { innerOutline: control.outlineStyle, innerShadow: control.boxShadow, outerShadow: group.boxShadow }
   })
   const keyboard = await focusStyles()
-  expect(keyboard).toEqual({ innerOutline: "none", innerShadow: "none", outerShadow: "rgb(147, 199, 255) 0px 0px 0px 1px" })
+  expect(keyboard).toEqual({ innerOutline: "none", innerShadow: "none", outerShadow: "rgb(250, 250, 255) 0px 0px 0px 1px" })
   await page.getByRole("heading", { name: "Plan a trip" }).click()
   await origin.click()
   expect(await focusStyles()).toEqual(keyboard)
@@ -94,4 +97,34 @@ test("city search accepts a keyboard selection from provider results", async ({ 
   await expect(origin).toHaveValue("Chicago, Illinois")
   await page.getByRole("button", { name: "Plan trip" }).click()
   await expect(page.getByText(/25 fewer estimated Severe miles/)).toBeVisible()
+})
+
+test("changing theme switches the basemap and preserves the trip and forecast hour", async ({ page }) => {
+  const requests = await mockTrip(page)
+  await page.goto("/")
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+  await page.getByRole("button", { name: "Plan trip" }).click()
+  const slider = page.getByRole("slider", { name: "Forecast hour" })
+  await page.getByRole("button", { name: "+24 h", exact: true }).click()
+  const selected = page.getByRole("button", { name: /Route 2 Recommended/ })
+  await expect(selected).toHaveAttribute("aria-pressed", "true")
+  const callCount = requests.length
+  await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/styles/positron")),
+    page.getByRole("button", { name: "Switch to light mode" }).click(),
+  ])
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(236, 235, 228)")
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeEnabled()
+  await expect(selected).toHaveAttribute("aria-pressed", "true")
+  await expect(slider).toHaveAttribute("aria-valuenow", "24")
+  expect(requests).toHaveLength(callCount)
+
+  await page.reload()
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+  await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/styles/dark")),
+    page.getByRole("button", { name: "Switch to dark mode" }).click(),
+  ])
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
 })

@@ -1,9 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#0d131c" />
+    <meta name="theme-color" content="#1c1c1c" />
+    <script>
+      try {
+        if (localStorage.getItem("haulcast-theme") === "light") {
+          document.documentElement.dataset.theme = "light"
+          document.querySelector('meta[name="theme-color"]').content = "#ecebe4"
+        }
+      } catch {}
+    </script>
+    <link rel="preconnect" href="https://api.fontshare.com" />
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f%5B%5D=satoshi@1&amp;display=swap" />
     <link rel="icon" href="data:," />
     <title>HaulCast | Truck route weather</title>
   </head>

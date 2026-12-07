@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react"
+import { NavArrowLeft, NavArrowRight, Pause, Play } from "iconoir-react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { colors, levels, localTime } from "./api"
@@ -57,13 +57,13 @@ export function ForecastTimeline({ hour, onHourChange, departure, zone, availabl
         </div>
         <div className="timeline-transport" role="group" aria-label="Forecast playback">
           <Button type="button" size="icon" variant="ghost" className="hour-step" aria-label="Previous forecast hour"
-            disabled={!available || hour === 0} onClick={() => seek(hour - 1)}><ChevronLeft /></Button>
+            disabled={!available || hour === 0} onClick={() => seek(hour - 1)}><NavArrowLeft /></Button>
           <Button type="button" size="icon" className="forecast-play" aria-label={isPlaying ? "Pause forecast" : "Play forecast"}
             disabled={!available || lastPlayableHour <= 0} onClick={togglePlayback}>
             {isPlaying ? <Pause /> : <Play />}
           </Button>
           <Button type="button" size="icon" variant="ghost" className="hour-step" aria-label="Next forecast hour"
-            disabled={!available || hour === endHour} onClick={() => seek(hour + 1)}><ChevronRight /></Button>
+            disabled={!available || hour === endHour} onClick={() => seek(hour + 1)}><NavArrowRight /></Button>
         </div>
       </div>
       <div className="forecast-ruler">

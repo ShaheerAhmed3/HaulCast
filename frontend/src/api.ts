@@ -33,7 +33,6 @@ export type Corridor = {
 
 export const levels = ["Low", "Moderate", "High", "Severe", "No Travel", "Incomplete"]
 export const colors = ["#43856c", "#b38b20", "#bd5819", "#ae3346", "#67346e", "#657586"]
-export const selectionColor = "#174fab"
 export function riskLabel(reading?: Reading) {
   if (!reading) return "Weather pending"
   if (reading.level === null) return "Forecast unavailable"
