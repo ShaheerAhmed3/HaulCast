@@ -59,6 +59,47 @@ test("recommendation opens its evidence and scrubbing preserves the arrival fore
   expect(requests).toHaveLength(callCount)
 })
 
+test("the desktop workspace rearranges when routes arrive and stays arranged on replan", async ({ page }) => {
+  await mockTrip(page)
+  let releaseRoutes!: () => void
+  const pending = new Promise<void>(resolve => { releaseRoutes = resolve })
+  await page.route("**/api/trips/", async route => {
+    await pending
+    await route.fallback()
+  })
+  await page.goto("/")
+  const planner = page.getByRole("region", { name: "Plan a Trip" })
+  const comparison = page.getByRole("region", { name: "Trip Results" })
+  const map = page.getByRole("region", { name: "Corridor Forecast" })
+  const canvas = page.locator(".maplibregl-canvas")
+  await expect(canvas).toBeVisible()
+  const originalCanvas = await canvas.elementHandle()
+  const originalForm = (await planner.boundingBox())!
+  const originalMap = (await map.boundingBox())!
+  expect(originalForm.x + originalForm.width).toBeLessThan(originalMap.x)
+  await page.getByRole("button", { name: "Plan Trip" }).click()
+  await expect(page.getByRole("button", { name: "Finding Routes…" })).toBeVisible()
+  await expect(page.locator(".workspace")).not.toHaveClass(/results-layout/)
+  releaseRoutes()
+  await expect(page.locator(".workspace")).toHaveClass(/results-layout/)
+  await expect.poll(async () => {
+    const form = (await planner.boundingBox())!
+    const left = (await comparison.boundingBox())!
+    const right = (await map.boundingBox())!
+    return Math.abs(left.y - right.y) < 1 && form.y + form.height < left.y
+      && form.x + form.width - (right.x + right.width) > -1
+  }).toBe(true)
+  const from = (await page.getByRole("combobox", { name: "From" }).boundingBox())!
+  const to = (await page.getByRole("combobox", { name: "To" }).boundingBox())!
+  expect(Math.abs(from.y - to.y)).toBeLessThan(1)
+  expect(await originalCanvas!.evaluate(node => node.isConnected)).toBe(true)
+
+  await page.getByRole("spinbutton", { name: "Cargo (lb)" }).fill("40000")
+  await page.getByRole("button", { name: "Plan Trip" }).click()
+  await expect(page.locator(".workspace")).toHaveClass(/results-layout/)
+  await expect(page.getByRole("heading", { name: "Estimated Exposure" })).toBeVisible()
+})
+
 test("phone details close to their trigger and keep the selected checkpoint", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: "reduce" })
