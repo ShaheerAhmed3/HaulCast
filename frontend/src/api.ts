@@ -12,17 +12,28 @@ export type Plan = {
 export type Reading = {
   level: number | null; causes: string[]; missing: string[]
   wind: number | null; rain: number | null; snow: number | null
+  windRule: string | null
+}
+export type Assessment = {
+  id: string; readings: Reading[]; status: "eligible" | "incomplete" | "blocked"
+  riskMiles: number[]; complete: number; beyondHorizon: number
+  intervals: { start: number; end: number; bucket: number; checkpoint: number }[]
 }
 export type Evaluation = {
-  id: string; winners: string[]; reason: string | null; retry: boolean
-  routes: { id: string; readings: Reading[]; status: string; riskMiles: number[] }[]
+  id: string; winners: string[]; retry: boolean; routes: Assessment[]
+  comparison: {
+    winner: string; comparator: string; criterion: "severeMiles" | "highMiles" | "averageRisk" | "driveSeconds"
+    values: [number, number]; driveDelta: number; checkpoint: number | null
+  } | null
 }
 export type Corridor = {
-  id: string; retry: boolean; cells: { bounds: [number, number, number, number]; frames: Reading[] }[]
+  id: string; retry: boolean; firstUnavailableHour: number | null
+  cells: { bounds: [number, number, number, number]; frames: Reading[] }[]
 }
 
-export const levels = ["Low", "Moderate", "High", "Severe", "No Travel"]
-export const colors = ["#3d886e", "#c59f31", "#c87130", "#a7373e", "#633572"]
+export const levels = ["Low", "Moderate", "High", "Severe", "No Travel", "Incomplete"]
+export const colors = ["#43856c", "#b38b20", "#bd5819", "#ae3346", "#67346e", "#657586"]
+export const selectionColor = "#174fab"
 export function riskLabel(reading?: Reading) {
   if (!reading) return "Weather pending"
   if (reading.level === null) return "Forecast unavailable"

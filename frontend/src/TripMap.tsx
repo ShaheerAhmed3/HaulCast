@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react"
-import maplibre, { type GeoJSONSource } from "maplibre-gl"
+import maplibre, { type FilterSpecification, type GeoJSONSource } from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
 import "maplibre-gl/dist/maplibre-gl.css"
-import { colors, type Corridor, type Evaluation, type Plan } from "./api"
+import { colors, selectionColor, type Corridor, type Evaluation, type Plan, type Point } from "./api"
 
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] }
 
-export function TripMap({ plan, evaluation, corridor, routeId, hour, onRoute, onCheckpoint, onCell }: {
+const interactiveLayers = ["checkpoints", "selected-route", "route-lines", "weather"]
+
+export function TripMap({ plan, evaluation, corridor, routeId, checkpointIndex, focusPoint, hour, onRoute, onCheckpoint, onCell }: {
   plan: Plan | null; evaluation: Evaluation | null; corridor: Corridor | null; routeId: string; hour: number
+  checkpointIndex: number
+  focusPoint: { point: Point } | null
   onRoute: (id: string) => void; onCheckpoint: (index: number) => void; onCell: (index: number) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
@@ -23,7 +27,7 @@ export function TripMap({ plan, evaluation, corridor, routeId, hour, onRoute, on
     try {
       instance = new maplibre.Map({ container: element.current, style: "https://tiles.openfreemap.org/styles/positron",
         center: [-87.1, 40.92], zoom: 6.1, minZoom: 2, maxZoom: 16, scrollZoom: false,
-        dragRotate: false, pitchWithRotate: false })
+        dragRotate: false, pitchWithRotate: false, pixelRatio: Math.min(window.devicePixelRatio, 1.5) })
     } catch {
       setUnavailable(true)
       return
@@ -36,7 +40,11 @@ export function TripMap({ plan, evaluation, corridor, routeId, hour, onRoute, on
         instance.addSource(id, { type: "geojson", data: empty })
       }
       instance.addLayer({ id: "weather", type: "fill", source: "weather",
-        paint: { "fill-color": ["get", "color"], "fill-opacity": ["get", "opacity"] } })
+        paint: {
+          "fill-color": ["coalesce", ["feature-state", "color"], colors[5]],
+          "fill-opacity": ["coalesce", ["feature-state", "opacity"], 0],
+          "fill-opacity-transition": { duration: 0 },
+        } })
       const size = 8
       const stripe = new Uint8Array(size * size * 4)
       for (let y = 0; y < size; y++) {
@@ -46,25 +54,31 @@ export function TripMap({ plan, evaluation, corridor, routeId, hour, onRoute, on
       }
       instance.addImage("forecast-incomplete", { width: size, height: size, data: stripe })
       instance.addLayer({ id: "weather-incomplete", type: "fill", source: "weather",
-        filter: ["==", ["get", "incomplete"], true], paint: { "fill-pattern": "forecast-incomplete" } })
+        layout: { visibility: "none" },
+        paint: { "fill-pattern": "forecast-incomplete",
+          "fill-opacity": ["coalesce", ["feature-state", "hatch"], 0],
+          "fill-opacity-transition": { duration: 0 } } })
       instance.addLayer({ id: "route-background", type: "line", source: "routes",
-        paint: { "line-color": "#ffffff", "line-width": ["case", ["get", "selected"], 8, 5] } })
+        paint: { "line-color": "#ffffff", "line-width": 5 } })
       instance.addLayer({ id: "route-lines", type: "line", source: "routes",
-        paint: { "line-color": ["case", ["get", "selected"], "#075449", "#657c92"],
-          "line-width": ["case", ["get", "selected"], 5, 3] } })
+        paint: { "line-color": "#657c92", "line-width": 3 } })
+      instance.addLayer({ id: "selected-route-background", type: "line", source: "routes",
+        filter: ["==", ["get", "id"], ""], paint: { "line-color": "#ffffff", "line-width": 8 } })
+      instance.addLayer({ id: "selected-route", type: "line", source: "routes",
+        filter: ["==", ["get", "id"], ""], paint: { "line-color": selectionColor, "line-width": 5 } })
+      instance.addLayer({ id: "selected-checkpoint", type: "circle", source: "checkpoints",
+        filter: ["==", ["get", "index"], -1],
+        paint: { "circle-radius": 10, "circle-color": "#fff", "circle-stroke-color": selectionColor, "circle-stroke-width": 2 } })
       instance.addLayer({ id: "checkpoints", type: "circle", source: "checkpoints",
         paint: { "circle-radius": 5, "circle-color": ["get", "color"],
-          "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" } })
+          "circle-stroke-width": 2, "circle-stroke-color": ["case", ["get", "incomplete"], colors[5], "#fff"] } })
       instance.on("click", event => {
-        const [hit] = instance.queryRenderedFeatures(event.point, { layers: ["checkpoints", "route-lines", "weather"] })
+        const [hit] = instance.queryRenderedFeatures(event.point, { layers: interactiveLayers })
         if (hit?.layer.id === "checkpoints") actions.current.onCheckpoint(hit.properties.index)
-        if (hit?.layer.id === "route-lines") actions.current.onRoute(hit.properties.id)
+        if (hit?.layer.id === "route-lines" || hit?.layer.id === "selected-route") actions.current.onRoute(hit.properties.id)
         if (hit?.layer.id === "weather") actions.current.onCell(hit.properties.index)
       })
-      for (const layer of ["checkpoints", "route-lines", "weather"]) {
-        instance.on("mouseenter", layer, () => { instance.getCanvas().style.cursor = "pointer" })
-        instance.on("mouseleave", layer, () => { instance.getCanvas().style.cursor = "" })
-      }
+      // Camera gestures run entirely inside MapLibre. Hover queries add work on every drag event.
       setReady(true)
       setUnavailable(false)
     })
@@ -80,34 +94,78 @@ export function TripMap({ plan, evaluation, corridor, routeId, hour, onRoute, on
 
   useEffect(() => {
     if (!ready || !map.current) return
+    const lines: FeatureCollection = { type: "FeatureCollection", features: (plan?.routes ?? []).map(route => ({
+      type: "Feature", id: route.id, properties: { id: route.id },
+      geometry: { type: "LineString", coordinates: route.coordinates },
+    })) }
+    ;(map.current.getSource("routes") as GeoJSONSource).setData(lines)
+  }, [ready, plan])
+
+  useEffect(() => {
+    if (!ready || !map.current) return
+    const filter: FilterSpecification = ["==", ["get", "id"], routeId]
+    map.current.setFilter("selected-route", filter)
+    map.current.setFilter("selected-route-background", filter)
+  }, [ready, routeId])
+
+  useEffect(() => {
+    if (!ready || !map.current) return
+    map.current.setFilter("selected-checkpoint", ["==", ["get", "index"], checkpointIndex])
+  }, [ready, checkpointIndex])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!ready || !instance || !focusPoint) return
+    const { x, y } = instance.project(focusPoint.point)
+    const { clientWidth, clientHeight } = instance.getCanvas()
+    if (x < 16 || x > clientWidth - 16 || y < 16 || y > clientHeight - 16) {
+      instance.jumpTo({ center: focusPoint.point })
+    }
+  }, [ready, focusPoint])
+
+  useEffect(() => {
+    if (!ready || !map.current) return
     const routes = plan?.routes ?? []
     const current = routes.find(route => route.id === routeId)
     const readings = evaluation?.routes.find(route => route.id === routeId)?.readings
-    const lines: FeatureCollection = { type: "FeatureCollection", features: [...routes].sort(
-      (a, b) => Number(a.id === routeId) - Number(b.id === routeId)).map(route => ({
-        type: "Feature", properties: { id: route.id, selected: route.id === routeId },
-        geometry: { type: "LineString", coordinates: route.coordinates },
-      })) }
     const markers: FeatureCollection = { type: "FeatureCollection", features: (current?.checkpoints ?? []).map((point, index) => ({
-      type: "Feature", properties: { index, color: colors[readings?.[index]?.level ?? -1] ?? "#526872" },
+      type: "Feature", properties: { index, color: colors[readings?.[index]?.level ?? 5],
+        incomplete: !!readings?.[index]?.missing.length && readings[index].level !== 4 },
       geometry: { type: "Point", coordinates: point.point },
     })) }
-    ;(map.current.getSource("routes") as GeoJSONSource).setData(lines)
     ;(map.current.getSource("checkpoints") as GeoJSONSource).setData(markers)
   }, [ready, plan, routeId, evaluation])
 
   useEffect(() => {
     if (!ready || !map.current) return
     const data: FeatureCollection = { type: "FeatureCollection",
-      features: (corridor?.cells ?? []).map(({ bounds: [west, south, east, north], frames }, index) => {
-        const reading = frames[hour]
-        return { type: "Feature", properties: { index, color: colors[reading?.level ?? -1] ?? "#69757e",
-          incomplete: !!reading?.missing.length && reading.level !== 4,
-          opacity: reading?.missing.length && reading.level !== 4 ? .23 : .38 },
+      features: (corridor?.cells ?? []).map(({ bounds: [west, south, east, north] }, index) =>
+        ({ type: "Feature", id: index, properties: { index },
         geometry: { type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]] } }
-      }),
+        )),
     }
     ;(map.current.getSource("weather") as GeoJSONSource).setData(data)
+  }, [ready, corridor])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!ready || !instance || !corridor) return
+    const frame = requestAnimationFrame(() => {
+      let showHatching = false
+      corridor.cells.forEach(({ frames }, id) => {
+        const reading = frames[hour]
+        const incomplete = !!reading?.missing.length && reading.level !== 4
+        showHatching ||= incomplete
+        instance.setFeatureState({ source: "weather", id }, {
+          color: colors[reading?.level ?? 5], opacity: incomplete ? .23 : .38, hatch: incomplete ? .7 : 0,
+        })
+      })
+      const visibility = showHatching ? "visible" : "none"
+      if (instance.getLayoutProperty("weather-incomplete", "visibility") !== visibility) {
+        instance.setLayoutProperty("weather-incomplete", "visibility", visibility)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [ready, corridor, hour])
 
   return <div className="map-area">

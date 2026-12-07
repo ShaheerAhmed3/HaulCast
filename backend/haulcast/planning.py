@@ -1,5 +1,6 @@
 from bisect import bisect_left
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from functools import lru_cache
 from math import asin, cos, radians, sin, sqrt
 from zoneinfo import ZoneInfo
@@ -8,6 +9,11 @@ from timezonefinder import TimezoneFinder
 
 MILE = 1609.344
 LEVELS = ("Low", "Moderate", "High", "Severe", "No Travel")
+RANK_CRITERIA = ("severeMiles", "highMiles", "averageRisk", "driveSeconds")
+RAIN_BANDS = (Decimal(".10"), Decimal(".25"), Decimal(".50"))
+SNOW_BANDS = (Decimal(".5"), 1, 2)
+MM_PER_INCH = Decimal("25.4")
+CM_PER_INCH = Decimal("2.54")
 
 
 @lru_cache(maxsize=1)
@@ -78,22 +84,27 @@ def level(value, thresholds, upper=None):
 
 def classify(wind, rain, snow, load, rain_complete=True):
     severities = {}
+    wind_rule = None
     if wind is not None:
         wind_level = level(wind, (25, 35, 45, 55))
         if wind_level == 3 and load > 30000:
             wind_level = 4
+            wind_rule = "45 to under 55 mph with cargo over 30,000 lb"
         elif wind_level == 2 and load > 40000:
             wind_level = 3
+            wind_rule = "35 to under 45 mph with cargo over 40,000 lb"
         severities["Wind"] = wind_level
     if rain is not None:
-        severities["Rain"] = level(rain, (.10, .25, .50), 1.)
+        severities["Rain"] = level(Decimal(str(rain)), RAIN_BANDS, 1)
     if snow is not None:
-        severities["Snow"] = level(snow, (.5, 1., 2.), 3.)
+        severities["Snow"] = level(Decimal(str(snow)), SNOW_BANDS, 3)
     risk = max(severities.values(), default=None)
     missing = [name for name in ("Wind", "Rain", "Snow")
                if name not in severities or (name == "Rain" and not rain_complete)]
     return {"level": risk, "causes": [name for name, value in severities.items() if value == risk],
-            "missing": missing, "wind": wind, "rain": rain, "snow": snow}
+            "missing": missing, "wind": wind, "windRule": wind_rule,
+            "rain": float(rain) if rain is not None else None,
+            "snow": float(snow) if snow is not None else None}
 
 
 def forecast_lookup(series):
@@ -113,7 +124,7 @@ def forecast_at(series, when, load):
 
     def read(name, stamp):
         value = series.get(name, {}).get(stamp)
-        return value if isinstance(value, (int, float)) and 0 <= value < float("inf") else None
+        return value if type(value) in (int, float) and 0 <= value < float("inf") else None
 
     wind = read("wind_speed_10m", key)
     if when != hour:
@@ -123,19 +134,48 @@ def forecast_at(series, when, load):
     stamp = key if when == hour else next_key
     rain_parts = [v for name in ("rain", "showers") if (v := read(name, stamp)) is not None]
     snow = read("snowfall", stamp)
-    return classify(wind, sum(rain_parts)/25.4 if rain_parts else None,
-                    snow/2.54 if snow is not None else None, load, len(rain_parts) == 2)
+    rain = sum(Decimal(str(part)) for part in rain_parts) / MM_PER_INCH if rain_parts else None
+    snowfall = Decimal(str(snow)) / CM_PER_INCH if snow is not None else None
+    return classify(wind, rain, snowfall, load, len(rain_parts) == 2)
 
 
 def exposure(route, readings):
     buckets = [0.] * 6
-    for left, right, a, b in zip(route["checkpoints"], route["checkpoints"][1:], readings, readings[1:]):
-        half = (right["meters"] - left["meters"])/2
-        for reading in (a, b):
-            level = reading["level"]
-            buckets[level if level == 4 or not reading["missing"] else 5] += half
+    positions = [checkpoint["meters"] for checkpoint in route["checkpoints"]]
+    edges = [0, *((a + b) / 2 for a, b in zip(positions, positions[1:])), route["meters"]]
+    intervals = []
+    for index, (start, end, reading) in enumerate(zip(edges, edges[1:], readings)):
+        level = reading["level"]
+        bucket = level if level == 4 or not reading["missing"] else 5
+        buckets[bucket] += end - start
+        intervals.append({"start": start, "end": end, "bucket": bucket, "checkpoint": index})
     status = "blocked" if buckets[4] else "incomplete" if buckets[5] else "eligible"
     average = sum(n * meters for n, meters in enumerate(buckets[:4])) / route["meters"]
     rank = (round(buckets[3], 6), round(buckets[2], 6), round(average, 12), route["seconds"])
     return {"id": route["id"], "readings": readings, "status": status,
-            "riskMiles": [m/MILE for m in buckets], "score": average}, rank
+            "riskMiles": [m/MILE for m in buckets], "score": average if status == "eligible" else None,
+            "intervals": intervals, "complete": sum(not reading["missing"] for reading in readings)}, rank
+
+
+def recommendation(results, ranks):
+    eligible = sorted(ranks, key=ranks.get)
+    if not eligible:
+        return [], None
+    winner = eligible[0]
+    winners = [key for key in eligible if ranks[key] == ranks[winner]]
+    if len(winners) > 1 or len(eligible) == 1:
+        return winners, None
+    comparator = eligible[1]
+    criterion = next(i for i, pair in enumerate(zip(ranks[winner], ranks[comparator])) if pair[0] != pair[1])
+    by_id = {route["id"]: route for route in results}
+    intervals = by_id[comparator]["intervals"]
+    evidence = [interval for interval in intervals if interval["bucket"] in (1, 2, 3)
+                and (criterion == 2 or interval["bucket"] == 3 - criterion)]
+    checkpoint = max(evidence, key=lambda interval: interval["end"] - interval["start"]) if evidence else None
+    return winners, {
+        "winner": winner, "comparator": comparator, "criterion": RANK_CRITERIA[criterion],
+        "values": [ranks[key][criterion] / MILE if criterion < 2 else ranks[key][criterion]
+                   for key in (winner, comparator)],
+        "driveDelta": ranks[winner][3] - ranks[comparator][3],
+        "checkpoint": checkpoint["checkpoint"] if checkpoint else None,
+    }

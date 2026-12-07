@@ -1,5 +1,7 @@
 # HaulCast delivery roadmap
 
+For improvements to the shipped assessment, see the [prioritized review of the live app, risk rules and reviewer walkthrough](assessment-improvements.md).
+
 The driver needs to choose between routes for a specific departure and load, see the reason for the recommendation, and explore how weather across the trip area changes over 48 hours. Spotter assigns 40% to routing, weather, risk and recommendation logic, 40% to interface and map performance, 15% to code quality and 5% to documentation and the walkthrough. The email caps the entire assessment at four days and 16 work hours, including planning and delivery. [Assessment brief](inital-requirements.pdf)
 
 ## How to plan each module

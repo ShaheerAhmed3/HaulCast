@@ -13,6 +13,18 @@ Use this checklist against the commit deployed to the reviewer URL. The provider
 
 Run the [hosted integration checks](integration-and-hosting.md#verification-on-the-hosted-build), including cold start, partial forecasts and recovery. Use controlled inputs for failure cases and label them accordingly. Record observations from the shipped build. Update the README links and deploy record if the release commit changes.
 
+## Local verification before deployment
+
+The updated production build passed the browser checks for recommendation evidence, the forecast slider, mobile focus restoration and keyboard city search. The live local Chicago–Indianapolis trip returned three TomTom routes and complete forecasts at 9, 10 and 10 checkpoints. All 80 corridor cells had complete readings at hours 0, 24 and 48.
+
+On a 1,280 × 900 headless Chrome viewport with device pixel ratio 2, the warmed full-corridor run produced a median frame interval of about 33.3 ms and a 95th percentile of about 33.4 ms before and after the change. The updated map used a 1.5× backing ratio and generated no trip API requests during drag. Initial basemap runs varied. Verify the feel and frame timing in the review browser and with physical touch before claiming an improvement in frame rate. The profile uses a controlled weather overlay and the live basemap.
+
+```sh
+cd frontend
+npm run build
+HAULCAST_PROFILE=1 npx playwright test --grep @profile
+```
+
 ## Seven-minute Loom outline
 
 | Elapsed | On screen | What to explain |

@@ -10,10 +10,14 @@ from django.conf import settings
 
 
 class ProviderError(Exception):
-    def __init__(self, message, *, fallback=False, status=502):
+    def __init__(self, message, *, fallback=False, status=502, upstream_status=None,
+                 retry_after=None, category="invalid_response"):
         super().__init__(message)
         self.fallback = fallback
         self.status = status
+        self.upstream_status = upstream_status
+        self.retry_after = retry_after
+        self.category = category
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -40,9 +44,15 @@ def fetch(base, params, *, timeout=8, headers=None, no_route_codes=()):
                     raise ProviderError("No truck route was found for this trip.", status=422) from None
             except (ValueError, AttributeError):
                 pass
-        raise ProviderError("The provider could not complete this request.", fallback=retryable) from None
-    except (URLError, OSError, ValueError):
-        raise ProviderError("The provider is temporarily unavailable.", fallback=True) from None
+        raise ProviderError("The provider could not complete this request.", fallback=retryable,
+                            upstream_status=error.code, retry_after=error.headers.get("Retry-After"),
+                            category="http_error") from None
+    except (URLError, OSError, ValueError) as error:
+        cause = error.reason if isinstance(error, URLError) else error
+        category = "timeout" if isinstance(cause, TimeoutError) else (
+            "invalid_response" if isinstance(error, ValueError) else "connection_error"
+        )
+        raise ProviderError("The provider is temporarily unavailable.", fallback=True, category=category) from None
 
 
 def search_places(query):

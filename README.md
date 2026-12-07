@@ -31,4 +31,8 @@ See the [decision log](docs/decisions.md) and [release checks](docs/release-and-
 ```sh
 DJANGO_DEBUG=1 .venv/bin/python backend/manage.py test haulcast
 npm --prefix frontend run build
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend test
 ```
+
+Browser tests use a deterministic three-route trip and run against the production build. For the load-rule example used in the walkthrough, run `.venv/bin/python backend/manage.py test haulcast.test_planning.CheckpointRiskTests.test_three_route_recommendation_changes_after_one_pound -v 2` with `DJANGO_DEBUG=1`.

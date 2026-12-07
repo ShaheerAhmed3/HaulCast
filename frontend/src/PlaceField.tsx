@@ -1,7 +1,7 @@
-import { Search } from "lucide-react"
 import { useEffect, useId, useState } from "react"
 import { api, type Place } from "./api"
-import { Input } from "./ui"
+import { Label } from "@/components/ui/label"
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox"
 
 export function PlaceField({ label, place, onChange }: {
   label: string; place: Place | null; onChange: (place: Place | null) => void
@@ -10,31 +10,49 @@ export function PlaceField({ label, place, onChange }: {
   const [text, setText] = useState(place?.name ?? "")
   const [matches, setMatches] = useState<Place[]>([])
   const [status, setStatus] = useState("")
-  const [focus, setFocus] = useState(false)
+  const [open, setOpen] = useState(false)
   useEffect(() => {
-    if (place || !focus || text.trim().length < 2) return
+    if (place || !open || text.trim().length < 2) return
     const controller = new AbortController()
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
       setStatus("Searching…")
-      api<{ places: Place[] }>(`/api/places/?q=${encodeURIComponent(text.trim())}`, { signal: controller.signal })
-        .then(({ places }) => { setMatches(places); setStatus(places.length ? "" : "No matching places") })
-        .catch((error) => { if (!controller.signal.aborted) setStatus(error.message) })
-    }, 320)
+      try {
+        const { places } = await api<{ places: Place[] }>(`/api/places/?q=${encodeURIComponent(text.trim())}`,
+          { signal: controller.signal })
+        if (controller.signal.aborted) return
+        setMatches(places)
+        setStatus("No matching places")
+      } catch (error) {
+        if (!controller.signal.aborted) setStatus((error as Error).message)
+      }
+    }, 250)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [text, place, focus])
-  return <div className="place-field" onFocus={() => setFocus(true)} onBlur={(event) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setFocus(false)
-  }} onKeyDown={(event) => { if (event.key === "Escape") setFocus(false) }}>
-    <label htmlFor={id}>{label}</label>
-    <div className="with-icon"><Search size={15} aria-hidden="true" /><Input id={id} value={text}
-      placeholder="City or ZIP" autoComplete="off" onChange={(event) => {
-        setText(event.target.value); onChange(null); setMatches([]); setStatus(""); setFocus(true)
-      }} /></div>
-    {focus && !place && (matches.length > 0 || status) && <div className="place-results">
-      {status && <p role="status">{status}</p>}
-      {matches.map((match, index) => <button type="button" key={index} onClick={() => {
-        onChange(match); setText(match.name); setFocus(false)
-      }}>{match.name}</button>)}
-    </div>}
+  }, [text, place, open])
+
+  return <div>
+    <Label htmlFor={id}>{label}</Label>
+    <Combobox items={matches} value={place} inputValue={text} open={open} onOpenChange={setOpen}
+      filter={null} itemToStringLabel={item => item.name}
+      isItemEqualToValue={(item, value) => item.lat === value.lat && item.lon === value.lon}
+      onInputValueChange={(value, event) => {
+        setText(value)
+        if (event.reason !== "input-change") return
+        if (place) onChange(null)
+        setMatches([])
+        setStatus("")
+        setOpen(value.trim().length >= 2)
+      }}
+      onValueChange={place => {
+        onChange(place)
+        if (place) setText(place.name)
+      }}>
+      <ComboboxInput id={id} className="trip-input" placeholder="City or ZIP" autoComplete="off" showTrigger={false} />
+      {text.trim().length >= 2 && !place && <ComboboxContent>
+        <ComboboxEmpty role="status">{status || "Searching…"}</ComboboxEmpty>
+        <ComboboxList>
+          {(match: Place) => <ComboboxItem value={match} key={`${match.lat},${match.lon}`}>{match.name}</ComboboxItem>}
+        </ComboboxList>
+      </ComboboxContent>}
+    </Combobox>
   </div>
 }

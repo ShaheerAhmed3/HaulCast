@@ -1,6 +1,9 @@
 import json
+import logging
 from datetime import datetime, timedelta, timezone
-from threading import Lock
+from email.utils import parsedate_to_datetime
+from threading import BoundedSemaphore, Lock
+from time import monotonic
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -14,7 +17,11 @@ from django.views.decorators.http import require_GET, require_POST, require_safe
 from . import planning, providers
 from .corridor import corridor_cells
 
-weather_lock = Lock()
+logger = logging.getLogger(__name__)
+weather_locks = tuple(Lock() for _ in range(32))
+weather_slots = BoundedSemaphore(2)
+WEATHER_CACHE_SECONDS = 1800
+WEATHER_BACKOFF_KEY = "open-meteo:forecast:backoff"
 
 
 def error(message, status):
@@ -112,23 +119,59 @@ def trip(request):
     return JsonResponse(result)
 
 
-def load_weather(points, moments):
+def forecast_end():
+    return datetime.now(timezone.utc).date() + timedelta(days=15)
+
+
+def outside_forecast(moment):
+    last_hour = datetime.combine(forecast_end(), datetime.min.time(), timezone.utc) + timedelta(hours=23)
+    return moment > last_hour
+
+
+def weather_backoff(exc):
+    if not exc.retry_after and exc.upstream_status != 429:
+        return
+    try:
+        seconds = int(exc.retry_after or 30)
+    except ValueError:
+        try:
+            seconds = int((parsedate_to_datetime(exc.retry_after) - datetime.now(timezone.utc)).total_seconds())
+        except (ValueError, TypeError):
+            seconds = 30
+    cache.set(WEATHER_BACKOFF_KEY, True, max(1, seconds))
+
+
+def load_weather(points, moments, cache_key):
     start = min(moments).date()
-    end = min((max(moments) + timedelta(hours=1)).date(),
-              datetime.now(timezone.utc).date() + timedelta(days=15))
+    end = min((max(moments) + timedelta(hours=1)).date(), forecast_end())
     unique = list(dict.fromkeys(tuple(point) for point in points))
     if start > end:
         return {}, False
-    forecasts, failed = {}, False
-    for index in range(0, len(unique), 32):
-        batch = unique[index:index+32]
-        try:
-            weather = providers.hourly_forecast(batch, start, end)
-            if len(weather) != len(batch):
-                raise providers.ProviderError("Unexpected forecast result.")
-            forecasts.update((point, planning.forecast_lookup(series)) for point, series in zip(batch, weather))
-        except providers.ProviderError:
-            failed = True
+    key = f"{cache_key}:series:{start}:{end}"
+    forecasts = cache.get(key, {})
+    remaining = [point for point in unique if point not in forecasts]
+    for index in range(0, len(remaining), 32):
+        batch = remaining[index:index+32]
+        with weather_slots:
+            if cache.get(WEATHER_BACKOFF_KEY):
+                break
+            started = monotonic()
+            try:
+                weather = providers.hourly_forecast(batch, start, end)
+                if len(weather) != len(batch):
+                    raise providers.ProviderError("Unexpected forecast result.")
+                forecasts.update((point, planning.forecast_lookup(series)) for point, series in zip(batch, weather))
+            except (providers.ProviderError, TypeError, AttributeError) as exc:
+                if isinstance(exc, providers.ProviderError):
+                    weather_backoff(exc)
+                logger.warning("Forecast batch failed: stage=%s status=%s reason=%s locations=%d dates=%s/%s elapsed=%.2fs",
+                               cache_key.split(":", 1)[0], getattr(exc, "upstream_status", None),
+                               getattr(exc, "category", "invalid_response"), len(batch), start, end, monotonic() - started)
+    failed = any(point not in forecasts for point in unique)
+    if failed and forecasts:
+        cache.set(key, forecasts, WEATHER_CACHE_SECONDS)
+    elif not failed:
+        cache.delete(key)
     return forecasts, failed
 
 
@@ -137,29 +180,28 @@ def checkpoints(request, trip_id):
     plan = cache.get("trip:" + trip_id)
     if not plan:
         return error("This trip expired. Plan the trip again to refresh its routes.", 404)
-    with weather_lock:
-        if cached := cache.get("checkpoints:" + trip_id):
+    key = "checkpoints:" + trip_id
+    with weather_locks[hash(key) % len(weather_locks)]:
+        if cached := cache.get(key):
             return JsonResponse(cached)
         checks = [point for route in plan["routes"] for point in route["checkpoints"]]
         forecasts, failed = load_weather([c["point"] for c in checks],
-                                         [datetime.fromisoformat(c["arrival"]) for c in checks])
+                                         [datetime.fromisoformat(c["arrival"]) for c in checks], key)
         results, ranks = [], {}
         for route in plan["routes"]:
             readings = [planning.forecast_at(forecasts.get(tuple(c["point"]), {}),
                         datetime.fromisoformat(c["arrival"]), plan["load"]) for c in route["checkpoints"]]
             result, rank = planning.exposure(route, readings)
+            result["beyondHorizon"] = sum(outside_forecast(datetime.fromisoformat(c["arrival"]))
+                                          for c in route["checkpoints"])
             results.append(result)
             if result["status"] == "eligible":
                 ranks[route["id"]] = rank
-        eligible = sorted(ranks, key=ranks.get)
-        winners = [key for key in eligible if ranks[key] == ranks[eligible[0]]]
-        reason = None
-        if len(winners) == 1 and len(eligible) > 1:
-            index = next(i for i, (a, b) in enumerate(zip(ranks[eligible[0]], ranks[eligible[1]])) if a != b)
-            reason = ["Fewest Severe miles", "Fewest High miles", "Lowest average risk", "Shortest drive time"][index]
-        response = {"id": trip_id, "routes": results, "winners": winners, "reason": reason, "retry": failed}
+        winners, comparison = planning.recommendation(results, ranks)
+        response = {"id": trip_id, "routes": results, "winners": winners,
+                    "comparison": comparison, "retry": failed}
         if not failed:
-            cache.set("checkpoints:" + trip_id, response, 1800)
+            cache.set(key, response, WEATHER_CACHE_SECONDS)
         return JsonResponse(response)
 
 
@@ -168,19 +210,22 @@ def corridor(request, trip_id):
     plan = cache.get("trip:" + trip_id)
     if not plan:
         return error("This trip expired. Plan the trip again to refresh its routes.", 404)
-    with weather_lock:
-        if cached := cache.get("corridor:" + trip_id):
+    key = "corridor:" + trip_id
+    with weather_locks[hash(key) % len(weather_locks)]:
+        if cached := cache.get(key):
             return JsonResponse(cached)
         departure = datetime.fromisoformat(plan["departure"])
         moments = [departure + timedelta(hours=hour) for hour in range(49)]
         cells = corridor_cells(plan["routes"])
-        forecasts, failed = load_weather([cell["point"] for cell in cells], moments)
+        forecasts, failed = load_weather([cell["point"] for cell in cells], moments, key)
         for cell in cells:
             series = forecasts.get(cell.pop("point"), {})
             cell["frames"] = [planning.forecast_at(series, moment, plan["load"]) for moment in moments]
-        result = {"id": trip_id, "cells": cells, "retry": failed}
+        result = {"id": trip_id, "cells": cells, "retry": failed,
+                  "firstUnavailableHour": next((hour for hour, moment in enumerate(moments)
+                                                if outside_forecast(moment)), None)}
         if not failed:
-            cache.set("corridor:" + trip_id, result, 1800)
+            cache.set(key, result, WEATHER_CACHE_SECONDS)
         return JsonResponse(result)
 
 
