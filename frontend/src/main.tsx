@@ -1,7 +1,8 @@
 import { ArrowRight, CloudSun, MapPin, Route as RouteIcon, Truck } from "lucide-react"
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
-import { api, colors, levels, localTime, type Corridor, type Evaluation, type Place, type Plan, type Point } from "./api"
+import { api, localTime, type Corridor, type Evaluation, type Place, type Plan, type Point } from "./api"
+import { ForecastTimeline } from "./ForecastTimeline"
 import { PlaceField } from "./PlaceField"
 import { CheckpointDetails, Recommendation, RiskStrip, RouteCard, WeatherDetails } from "./RouteDetails"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -10,7 +11,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { Slider } from "@/components/ui/slider"
 import "./styles.css"
 
 const TripMap = lazy(() => import("./TripMap").then(module => ({ default: module.TripMap })))
@@ -51,8 +51,6 @@ function App() {
   const form = { origin, destination, departure, load: Number(load), spacing }
   const draft = JSON.stringify(form)
   const route = plan?.routes.find(r => r.id === routeId)
-  const forecastTime = plan ? Date.parse(plan.departure) + hour*3_600_000 : null
-  const forecastLabel = forecastTime !== null && plan ? localTime(forecastTime, plan.origin.zone) : "+0 to +48 h"
   const assessment = evaluation?.routes.find(r => r.id === routeId)
 
   useEffect(() => { void api("/api/health/").catch(() => {}) }, [])
@@ -195,14 +193,8 @@ function App() {
               <CheckpointDetails id="mobile-checkpoint" route={route} assessment={assessment} index={checkpointIndex} onSelect={selectCheckpoint} />
             </SheetContent>
           </Sheet>}
-          <div className="timeline">
-            <div className="timeline-title"><span>Corridor forecast hour</span><output>{forecastLabel}</output></div>
-            <Slider min={0} max={48} step={1} value={[hour]} disabled={!corridor}
-              thumbLabel="Forecast hour" thumbValueText={`+${hour} hours · ${forecastLabel}`}
-              className="forecast-slider" onValueChange={([value]) => setHour(value)} />
-            <div className="ticks"><span>Departure</span><span>+24 h</span><span>+48 h</span></div>
-            <ul className="legend" aria-label="Weather risk legend">{levels.map((name, i) =>
-              <li key={name}><span className={`swatch${i === 5 ? " unavailable" : ""}`} style={{ backgroundColor: colors[i] }} />{name}</li>)}</ul>
+          <ForecastTimeline key={plan?.id ?? "empty"} hour={hour} onHourChange={setHour} departure={plan?.departure}
+            zone={plan?.origin.zone} available={!!corridor} firstUnavailableHour={corridor?.firstUnavailableHour}>
             {corridor?.firstUnavailableHour != null && hour >= corridor.firstUnavailableHour &&
               <p role="status">The selected hour is beyond the forecast window. Select an earlier hour.</p>}
             {corridorError && plan && <Alert className="notice"><AlertDescription>{corridorError}
@@ -213,7 +205,7 @@ function App() {
             {cellIndex !== null && corridor?.cells[cellIndex] && <div className="cell-details">
               <p>Selected forecast area · +{hour} h</p><WeatherDetails reading={corridor.cells[cellIndex].frames[hour]} />
             </div>}
-          </div>
+          </ForecastTimeline>
           {route && assessment && <RiskStrip route={route} assessment={assessment} selected={checkpointIndex}
             onSelect={index => inspectCheckpoint(routeId, index)} />}
         </section>

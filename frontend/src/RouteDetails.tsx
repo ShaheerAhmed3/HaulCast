@@ -1,4 +1,4 @@
-import { ArrowUpRight, CircleAlert, ShieldAlert } from "lucide-react"
+import { Activity, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, ShieldAlert } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -111,17 +111,58 @@ export function CheckpointDetails({ id, route, assessment, index, onSelect }: {
 export function RiskStrip({ route, assessment, selected, onSelect }: {
   route: Route; assessment: Assessment; selected: number; onSelect: (index: number) => void
 }) {
-  return <div className="risk-profile">
-    <p>Estimated exposure · Route {route.id}</p>
-    <div className="risk-strip" role="group" aria-label="Estimated exposure by road mile">
-      {assessment.intervals.map(({ start, end, bucket, checkpoint }) =>
-        <Button type="button" key={checkpoint} variant="ghost"
-          className={`risk-segment${bucket === 5 ? " unavailable" : ""}`}
-          style={{ flexGrow: end - start, backgroundColor: colors[bucket] }}
-          aria-pressed={selected === checkpoint}
-          aria-label={`Miles ${miles(start)}–${miles(end)} · ${levels[bucket]}`}
-          onClick={() => onSelect(checkpoint)} />)}
+  const interval = assessment.intervals.find(interval => interval.checkpoint === selected)
+  const checkpoint = route.checkpoints[selected]
+  const reading = assessment.readings[selected]
+  return <section className="risk-profile" aria-label="Estimated route exposure">
+    <div className="risk-header">
+      <div className="risk-heading">
+        <Activity size={19} aria-hidden="true" />
+        <div><h3>Estimated exposure</h3><p>Route {route.id} · Weather at checkpoint arrival</p></div>
+      </div>
+      <dl className="risk-totals">
+        {assessment.riskMiles.map((distance, bucket) => distance > 0 && <div key={bucket}>
+          <dt><span className={`swatch${bucket === 5 ? " unavailable" : ""}`} style={{ backgroundColor: colors[bucket] }} />{levels[bucket]}</dt>
+          <dd>{distance < .1 ? "<0.1" : distance.toLocaleString(undefined, { maximumFractionDigits: 1 })} <span>mi</span></dd>
+        </div>)}
+      </dl>
     </div>
-    <div className="ticks"><span>0 mi</span><span>{miles(route.meters)} mi</span></div>
-  </div>
+    <div className="exposure-chart">
+      <div className="risk-axis" aria-hidden="true"><span>No Travel</span><span>Low</span></div>
+      <div>
+        <div className="risk-strip" role="group" aria-label="Estimated exposure by road mile">
+          {assessment.intervals.map(({ start, end, bucket, checkpoint }) => {
+            const point = route.checkpoints[checkpoint]
+            const marker = Math.max(0, Math.min(100, 100 * (point.meters - start) / (end - start)))
+            return <Button type="button" key={checkpoint} variant="ghost" className="risk-segment"
+              style={{ flexBasis: `${100 * (end - start) / route.meters}%` }}
+              aria-pressed={selected === checkpoint}
+              aria-label={`Miles ${miles(start)}–${miles(end)} · ${levels[bucket]}`}
+              onClick={() => onSelect(checkpoint)}>
+              <span aria-hidden="true" className={`risk-bar${bucket === 5 ? " unavailable" : ""}`}
+                style={{ backgroundColor: colors[bucket], height: `${bucket === 5 ? 15 : 20 * (bucket + 1)}%` }} />
+              {selected === checkpoint && <span aria-hidden="true" className="risk-marker" style={{ left: `${marker}%` }} />}
+            </Button>
+          })}
+        </div>
+        <div className="distance-axis"><span>0 mi</span><span>{miles(route.meters / 2)} mi</span><span>{miles(route.meters)} mi</span></div>
+      </div>
+    </div>
+    {interval && checkpoint && <div className="exposure-selection">
+      <div>
+        <div className="exposure-selection-title">
+          <strong>{selected === 0 ? "Departure" : selected === route.checkpoints.length - 1 ? "Destination" : `Mile ${miles(checkpoint.meters)}`}</strong>
+          <Badge variant="outline"><span className="swatch" style={{ backgroundColor: colors[interval.bucket] }} />{riskLabel(reading)}</Badge>
+        </div>
+        <p>{selected === 0 ? "Departs" : route.timing === "approximate" ? "Approx. ETA" : "ETA"} {localTime(checkpoint.localArrival, checkpoint.zone)}
+          {" · "}Miles {miles(interval.start)}–{miles(interval.end)}</p>
+      </div>
+      <div className="exposure-navigation" role="group" aria-label="Exposure checkpoints">
+        <Button type="button" variant="outline" size="icon-sm" aria-label="Previous exposure checkpoint" disabled={selected === 0}
+          onClick={() => onSelect(selected - 1)}><ChevronLeft /></Button>
+        <Button type="button" variant="outline" size="icon-sm" aria-label="Next exposure checkpoint" disabled={selected === route.checkpoints.length - 1}
+          onClick={() => onSelect(selected + 1)}><ChevronRight /></Button>
+      </div>
+    </div>}
+  </section>
 }
