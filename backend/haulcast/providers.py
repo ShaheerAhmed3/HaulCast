@@ -160,10 +160,17 @@ def truck_routes(origin, destination, departure):
 
 
 def hourly_forecast(points, start, end):
-    data = fetch("https://api.open-meteo.com/v1/forecast", {
+    endpoint = "https://api.open-meteo.com/v1/forecast"
+    headers = None
+    if settings.WEATHER_WORKER_URL:
+        if not settings.WEATHER_WORKER_TOKEN:
+            raise ProviderError("The weather service is missing its access token.", category="configuration")
+        endpoint = settings.WEATHER_WORKER_URL
+        headers = {"Authorization": f"Bearer {settings.WEATHER_WORKER_TOKEN}"}
+    data = fetch(endpoint, {
         "latitude": ",".join(f"{lat:.5f}" for lon, lat in points),
         "longitude": ",".join(f"{lon:.5f}" for lon, lat in points),
         "hourly": "wind_speed_10m,rain,showers,snowfall", "wind_speed_unit": "mph",
         "timezone": "GMT", "start_date": start.isoformat(), "end_date": end.isoformat(),
-    }, timeout=12)
+    }, timeout=12, headers=headers)
     return data if isinstance(data, list) else [data]

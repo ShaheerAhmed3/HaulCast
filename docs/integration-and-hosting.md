@@ -29,6 +29,12 @@ Start with a bounded, expiring in-memory store of active trip snapshots on a sin
 
 Set finite connection and response deadlines for each upstream call. Leave enough of the routing request budget for Valhalla to answer after a TomTom timeout. Honor provider rate-limit backoff and serialize public Valhalla calls within its published limit. Reuse in-flight work for identical requests for the same trip and stage. Limit batch sizes and parallelism for weather calls. Tune actual deadlines using the hosted demo trip and record the measured values.
 
+## Weather requests on shared hosting
+
+Render shares outbound IP addresses across services in a region. Open-Meteo can apply its forecast quota to that shared traffic. For the hosted demo, deploy the [weather Worker](../weather-worker/wrangler.toml) through Cloudflare Workers. Open-Meteo assigns eligible Worker traffic to the Cloudflare user's quota. The Worker accepts only authenticated forecast requests and forwards them to the fixed Open-Meteo endpoint. Django still handles batching, risk and recommendations. [Open-Meteo terms](https://open-meteo.com/en/terms)
+
+Store the same random `WEATHER_WORKER_TOKEN` as a secret in Cloudflare and an environment variable in Render. Set `WEATHER_WORKER_URL` on Render to the Worker HTTPS URL ending in `/v1/forecast`. Local installs use the direct Open-Meteo endpoint when `WEATHER_WORKER_URL` is unset. Verify a hosted trip returns complete checkpoint weather and corridor frames before recording.
+
 ## Verification on the hosted build
 
 | Exercise | Expected observation |

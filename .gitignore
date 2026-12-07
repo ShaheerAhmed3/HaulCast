@@ -1,5 +1,7 @@
 /.env
 /.env.*
+.wrangler/
+/weather-worker/.dev.vars*
 /docs/inital-requirements.pdf
 /.venv/
 /frontend/node_modules/

@@ -12,6 +12,8 @@ if local_env.is_file():
 DEBUG = os.getenv("DJANGO_DEBUG", "0") == "1"
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or ("haulcast-local-development" if DEBUG else "")
 TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "")
+WEATHER_WORKER_URL = os.getenv("WEATHER_WORKER_URL", "").strip()
+WEATHER_WORKER_TOKEN = os.getenv("WEATHER_WORKER_TOKEN", "")
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 if hostname := os.getenv("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(hostname)

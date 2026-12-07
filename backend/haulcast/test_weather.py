@@ -1,10 +1,10 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
-from .providers import ProviderError
+from .providers import ProviderError, hourly_forecast
 from .urls import load_weather
 
 
@@ -37,3 +37,15 @@ class ForecastRecoveryTests(SimpleTestCase):
         _, retry = load_weather(self.points, self.moments, "corridor:trip")
         self.assertTrue(retry)
         self.assertEqual(fetch.call_count, 1)
+
+    @override_settings(WEATHER_WORKER_URL="https://weather.example/v1/forecast", WEATHER_WORKER_TOKEN="test-secret")
+    @patch("haulcast.providers.fetch")
+    def test_configured_worker_receives_forecast_with_server_token(self, fetch):
+        fetch.return_value = {"hourly": {}}
+        day = date(2026, 12, 7)
+        self.assertEqual(hourly_forecast([(-87.65, 41.85)], day, day), [{"hourly": {}}])
+        endpoint, query = fetch.call_args.args
+        self.assertEqual(endpoint, "https://weather.example/v1/forecast")
+        self.assertEqual(query["latitude"], "41.85000")
+        self.assertEqual(query["start_date"], "2026-12-07")
+        self.assertEqual(fetch.call_args.kwargs["headers"], {"Authorization": "Bearer test-secret"})
