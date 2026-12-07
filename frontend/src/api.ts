@@ -34,9 +34,9 @@ export type Corridor = {
 export const levels = ["Low", "Moderate", "High", "Severe", "No Travel", "Incomplete"]
 export const colors = ["#43856c", "#b38b20", "#bd5819", "#ae3346", "#67346e", "#657586"]
 export function riskLabel(reading?: Reading) {
-  if (!reading) return "Weather pending"
-  if (reading.level === null) return "Forecast unavailable"
-  return (reading.missing.length && reading.level !== 4 ? "At least " : "") + levels[reading.level]
+  if (!reading) return "Weather Pending"
+  if (reading.level === null) return "Forecast Unavailable"
+  return (reading.missing.length && reading.level !== 4 ? "At Least " : "") + levels[reading.level]
 }
 
 export const miles = (meters: number) => Number((meters / 1609.344).toFixed(1)).toLocaleString()

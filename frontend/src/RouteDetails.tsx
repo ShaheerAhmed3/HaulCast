@@ -25,8 +25,8 @@ export function WeatherDetails({ reading }: { reading?: Reading }) {
         <div><dt>Rain</dt><dd>{measurement(reading.rain, 2, "in/hr", [.1, .25, .5, 1], reading.missing.includes("Rain"))}</dd></div>
         <div><dt>Snow</dt><dd>{measurement(reading.snow, 2, "in/hr", [.5, 1, 2, 3])}</dd></div>
       </dl>
-      {reading.windRule && <p className="trip-summary">Wind rule · {reading.windRule}</p>}
-      {reading.level !== null && !!reading.missing.length && <p className="trip-summary">Incomplete forecast · {reading.missing.join(", ")}</p>}
+      {reading.windRule && <p className="trip-summary">Wind Rule · {reading.windRule}</p>}
+      {reading.level !== null && !!reading.missing.length && <p className="trip-summary">Incomplete Forecast · {reading.missing.join(", ")}</p>}
     </>}
   </>
 }
@@ -43,7 +43,7 @@ export function Recommendation({ evaluation, onEvidence }: {
     incomplete.length ? `Forecast incomplete on ${names(incomplete)}.` : "",
   ].filter(Boolean).join(" ")
   const checkpoint = comparison?.checkpoint
-  let summary = "No route recommendation."
+  let summary = "No Route Recommendation"
   if (winners.length > 1) summary = `Routes ${winners.join(", ")} tie on weather exposure and drive time.`
   if (winners.length === 1) summary = `Route ${winners[0]} is the only eligible route.`
   if (comparison) {
@@ -60,7 +60,7 @@ export function Recommendation({ evaluation, onEvidence }: {
   return <div className="recommendation">
     <div role="status"><strong>{summary}</strong>{exclusions && <p>{exclusions}</p>}</div>
     {comparison && checkpoint != null && <Button type="button" variant="link" className="evidence-link"
-      onClick={() => onEvidence(comparison.comparator, checkpoint)}>Show checkpoint on Route {comparison.comparator}<ArrowUpRight /></Button>}
+      onClick={() => onEvidence(comparison.comparator, checkpoint)}>Show Checkpoint on Route {comparison.comparator}<ArrowUpRight /></Button>}
   </div>
 }
 
@@ -75,23 +75,23 @@ export function RouteCard({ route, assessment, active, winner, tied, onSelect, o
       transition={{ type: "spring", stiffness: 420, damping: 35 }} />}
     <Button type="button" variant="ghost" className="route-option" aria-pressed={active} onClick={onSelect}>
       <span className="route-option-title"><strong>Route {route.id}</strong>
-        {winner && <Badge>{tied ? "Tied for first" : "Recommended"}</Badge>}
+        {winner && <Badge>{tied ? "Tied for First" : "Recommended"}</Badge>}
         {assessment?.status === "blocked" && <Badge variant="outline" className="blocked-badge"><ShieldAlert />No Travel</Badge>}
         {assessment?.status === "incomplete" && <Badge variant="secondary"><WarningCircle />Incomplete</Badge>}
       </span>
       <span className="route-stats">{duration(route.seconds)} <small>{miles(route.meters)} mi</small></span>
-      <small>{assessment ? anyWeather ? `${assessment.complete}/${route.checkpoints.length} checkpoints fully forecast`
-        : "Forecast unavailable" : "Weather pending"}</small>
+      <small>{assessment ? anyWeather ? `${assessment.complete}/${route.checkpoints.length} Checkpoints Fully Forecast`
+        : "Forecast Unavailable" : "Weather Pending"}</small>
       {anyWeather && assessment && <small>
         {assessment.riskMiles[5] > 0
-          ? `${assessment.riskMiles[5].toFixed(1)} mi with incomplete coverage`
+          ? `${assessment.riskMiles[5].toFixed(1)} mi with Incomplete Coverage`
           : assessment.status === "blocked" ? `${assessment.riskMiles[4].toFixed(1)} No Travel mi`
             : `${assessment.riskMiles[3].toFixed(1)} Severe mi · ${assessment.riskMiles[2].toFixed(1)} High mi`}
       </small>}
       {!!assessment?.beyondHorizon && <small>Some arrivals exceed the forecast window. Try an earlier departure.</small>}
     </Button>
     {hazard >= 0 && <Button type="button" variant="link" className="evidence-link hazard-link"
-      onClick={() => onEvidence(hazard)}>Show No Travel checkpoint<ArrowUpRight /></Button>}
+      onClick={() => onEvidence(hazard)}>Show No Travel Checkpoint<ArrowUpRight /></Button>}
   </Card>
 }
 
@@ -107,7 +107,7 @@ export function CheckpointDetails({ id, route, assessment, index, onSelect }: {
         {i === 0 ? "Departure" : i === route.checkpoints.length - 1 ? "Destination" : `Mile ${miles(point.meters)}`}
       </SelectItem>)}</SelectContent>
     </Select>
-    <p className="trip-summary">{route.timing === "approximate" ? "Approximate arrival" : "Expected arrival"} · {localTime(checkpoint.localArrival, checkpoint.zone)}</p>
+    <p className="trip-summary">{route.timing === "approximate" ? "Approximate Arrival" : "Expected Arrival"} · {localTime(checkpoint.localArrival, checkpoint.zone)}</p>
     <WeatherDetails reading={assessment?.readings[index]} />
   </div>
 }
@@ -118,11 +118,11 @@ export function RiskStrip({ route, assessment, selected, onSelect }: {
   const interval = assessment.intervals.find(interval => interval.checkpoint === selected)
   const checkpoint = route.checkpoints[selected]
   const reading = assessment.readings[selected]
-  return <section className="risk-profile" aria-label="Estimated route exposure">
+  return <section className="risk-profile" aria-label="Estimated Route Exposure">
     <div className="risk-header">
       <div className="risk-heading">
         <Activity width={19} height={19} aria-hidden="true" />
-        <div><h3>Estimated exposure</h3><p>Route {route.id} · Weather at checkpoint arrival</p></div>
+        <div><h3>Estimated Exposure</h3><p>Route {route.id} · Weather at Checkpoint Arrival</p></div>
       </div>
       <dl className="risk-totals">
         {assessment.riskMiles.map((distance, bucket) => distance > 0 && <div key={bucket}>
@@ -134,7 +134,7 @@ export function RiskStrip({ route, assessment, selected, onSelect }: {
     <div className="exposure-chart">
       <div className="risk-axis" aria-hidden="true"><span>No Travel</span><span>Low</span></div>
       <div>
-        <div className="risk-strip" role="group" aria-label="Estimated exposure by road mile">
+        <div className="risk-strip" role="group" aria-label="Estimated Exposure by Road Mile">
           {assessment.intervals.map(({ start, end, bucket, checkpoint }) => {
             const point = route.checkpoints[checkpoint]
             const marker = Math.max(0, Math.min(100, 100 * (point.meters - start) / (end - start)))
@@ -161,10 +161,10 @@ export function RiskStrip({ route, assessment, selected, onSelect }: {
         <p>{selected === 0 ? "Departs" : route.timing === "approximate" ? "Approx. ETA" : "ETA"} {localTime(checkpoint.localArrival, checkpoint.zone)}
           {" · "}Miles {miles(interval.start)}–{miles(interval.end)}</p>
       </div>
-      <div className="exposure-navigation" role="group" aria-label="Exposure checkpoints">
-        <Button type="button" variant="outline" size="icon-sm" aria-label="Previous exposure checkpoint" disabled={selected === 0}
+      <div className="exposure-navigation" role="group" aria-label="Exposure Checkpoints">
+        <Button type="button" variant="outline" size="icon-sm" aria-label="Previous Exposure Checkpoint" disabled={selected === 0}
           onClick={() => onSelect(selected - 1)}><NavArrowLeft /></Button>
-        <Button type="button" variant="outline" size="icon-sm" aria-label="Next exposure checkpoint" disabled={selected === route.checkpoints.length - 1}
+        <Button type="button" variant="outline" size="icon-sm" aria-label="Next Exposure Checkpoint" disabled={selected === route.checkpoints.length - 1}
           onClick={() => onSelect(selected + 1)}><NavArrowRight /></Button>
       </div>
     </div>}

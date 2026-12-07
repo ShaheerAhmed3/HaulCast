@@ -202,11 +202,11 @@ export function TripMap({ theme, plan, evaluation, corridor, routeId, checkpoint
   }, [ready, corridor, hour])
 
   return <div className="map-area">
-    <div className="map-canvas" ref={element} aria-label="Interactive trip map" />
-    <div className="map-controls" role="group" aria-label="Map zoom">
-      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" disabled={!ready}
+    <div className="map-canvas" ref={element} aria-label="Interactive Trip Map" />
+    <div className="map-controls" role="group" aria-label="Map Zoom">
+      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom In" disabled={!ready}
         onClick={() => map.current?.zoomIn()}><Plus aria-hidden="true" /></Button>
-      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" disabled={!ready}
+      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom Out" disabled={!ready}
         onClick={() => map.current?.zoomOut()}><Minus aria-hidden="true" /></Button>
     </div>
     {unavailable && <div className="map-notice" role="status">Map unavailable. Route details remain available.</div>}

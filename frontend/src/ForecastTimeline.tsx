@@ -49,20 +49,20 @@ export function ForecastTimeline({ hour, onHourChange, departure, zone, availabl
     <div className="timeline-console">
       <div className="timeline-header">
         <div>
-          <h3>Forecast timeline</h3>
+          <h3>Forecast Timeline</h3>
           <div className="forecast-readout">
             <output aria-live="off">{forecastLabel}</output>
             {departure && <span className="elapsed-hour">+{hour} h</span>}
           </div>
         </div>
-        <div className="timeline-transport" role="group" aria-label="Forecast playback">
-          <Button type="button" size="icon" variant="ghost" className="hour-step" aria-label="Previous forecast hour"
+        <div className="timeline-transport" role="group" aria-label="Forecast Playback">
+          <Button type="button" size="icon" variant="ghost" className="hour-step" aria-label="Previous Forecast Hour"
             disabled={!available || hour === 0} onClick={() => seek(hour - 1)}><NavArrowLeft /></Button>
-          <Button type="button" size="icon" className="forecast-play" aria-label={isPlaying ? "Pause forecast" : "Play forecast"}
+          <Button type="button" size="icon" className="forecast-play" aria-label={isPlaying ? "Pause Forecast" : "Play Forecast"}
             disabled={!available || lastPlayableHour <= 0} onClick={togglePlayback}>
             {isPlaying ? <Pause /> : <Play />}
           </Button>
-          <Button type="button" size="icon" variant="ghost" className="hour-step" aria-label="Next forecast hour"
+          <Button type="button" size="icon" variant="ghost" className="hour-step" aria-label="Next Forecast Hour"
             disabled={!available || hour === endHour} onClick={() => seek(hour + 1)}><NavArrowRight /></Button>
         </div>
       </div>
@@ -71,16 +71,16 @@ export function ForecastTimeline({ hour, onHourChange, departure, zone, availabl
           {Array.from({ length: endHour + 1 }, (_, tick) => <i key={tick} data-major={tick % 6 === 0} />)}
         </div>
         <Slider min={0} max={endHour} step={1} value={[hour]} disabled={!available}
-          thumbLabel="Forecast hour" thumbValueText={`+${hour} hours · ${forecastLabel}`}
+          thumbLabel="Forecast Hour" thumbValueText={`+${hour} hours · ${forecastLabel}`}
           className="forecast-slider" onValueChange={([next]) => seek(next)} />
-        <div className="forecast-jumps" role="group" aria-label="Jump to forecast hour">
+        <div className="forecast-jumps" role="group" aria-label="Jump to Forecast Hour">
           {jumps.map(tick => <Button type="button" key={tick} size="sm" variant="ghost" disabled={!available}
             aria-pressed={hour === tick} onClick={() => seek(tick)}>
             {tick === 0 ? "Departure" : `+${tick} h`}
           </Button>)}
         </div>
       </div>
-      <ul className="legend" aria-label="Weather risk legend">{levels.map((name, i) =>
+      <ul className="legend" aria-label="Weather Risk Legend">{levels.map((name, i) =>
         <li key={name}><span className={`swatch${i === 5 ? " unavailable" : ""}`} style={{ backgroundColor: colors[i] }} />{name}</li>)}</ul>
     </div>
     {children && <div className="forecast-notes">{children}</div>}

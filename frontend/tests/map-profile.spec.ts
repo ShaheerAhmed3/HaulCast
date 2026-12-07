@@ -44,7 +44,7 @@ test("measure map panning @profile", async ({ page }) => {
   }
 
   console.log("Basemap rAF interval ms [median, p95, max]", await pan())
-  await page.getByRole("button", { name: "Plan trip" }).click()
+  await page.getByRole("button", { name: "Plan Trip" }).click()
   await expect(page.getByRole("slider")).toBeVisible()
   await expect(page.getByRole("slider")).not.toHaveAttribute("data-disabled", "")
   await expect(page.getByRole("slider")).not.toBeDisabled()

@@ -21,7 +21,7 @@ export function PlaceField({ label, place, onChange }: {
           { signal: controller.signal })
         if (controller.signal.aborted) return
         setMatches(places)
-        setStatus("No matching places")
+        setStatus("No Matching Places")
       } catch (error) {
         if (!controller.signal.aborted) setStatus((error as Error).message)
       }

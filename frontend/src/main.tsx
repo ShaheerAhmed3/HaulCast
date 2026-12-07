@@ -147,9 +147,9 @@ function App() {
     <header className="top">
       <div className="brand"><span className="brand-mark"><Truck width={21} height={21} aria-hidden="true" /></span>HaulCast</div>
       <div className="top-actions">
-        <span className="top-label">Truck route weather</span>
+        <span className="top-label">Truck Route Weather</span>
         <Button type="button" variant="outline" size="sm" className="theme-toggle"
-          aria-label={`Switch to ${nextTheme} mode`} onClick={() => setTheme(nextTheme)}>
+          aria-label={`Switch to ${nextTheme === "light" ? "Light" : "Dark"} Mode`} onClick={() => setTheme(nextTheme)}>
           {theme === "dark" ? <SunLight aria-hidden="true" /> : <HalfMoon aria-hidden="true" />}
           <span>{theme === "dark" ? "Light" : "Dark"}</span>
         </Button>
@@ -157,15 +157,15 @@ function App() {
     </header>
     <main>
       <div className="workspace">
-        <aside className="planner" aria-label="Trip planner">
+        <aside className="planner" aria-label="Trip Planner">
           <section className="trip-setup" aria-labelledby="plan-title">
-            <div className="intro"><h1 id="plan-title">Plan a trip</h1><p>Compare routes by weather at arrival.</p></div>
+            <div className="intro"><h1 id="plan-title">Plan a Trip</h1><p>Compare routes by weather at arrival.</p></div>
             <form className="trip-form" onSubmit={submit}>
               <div className="place-pair">
                 <PlaceField label="From" place={origin} onChange={setOrigin} />
                 <PlaceField label="To" place={destination} onChange={setDestination} />
               </div>
-              <div className="departure-field"><Label htmlFor="departure">Departure <span>· origin time</span></Label>
+              <div className="departure-field"><Label htmlFor="departure">Departure <span>· Origin Time</span></Label>
                 <Input id="departure" className="trip-input" type="datetime-local" required value={departure} onChange={e => setDeparture(e.target.value)} /></div>
               <div><Label htmlFor="load">Cargo (lb)</Label><Input id="load" className="trip-input" type="number" required min="1" max="200000"
                 value={load} onChange={e => setLoad(e.target.value)} /></div>
@@ -175,23 +175,23 @@ function App() {
                   <SelectContent>{[10, 25, 50].map(n => <SelectItem key={n} value={String(n)}>{n} mi</SelectItem>)}</SelectContent>
                 </Select></div>
               <Button className="plan-button" type="submit" size="lg" disabled={busy && !plan}>
-                {busy && !plan ? "Finding routes…" : "Plan trip"}<ArrowRight aria-hidden="true" />
+                {busy && !plan ? "Finding Routes…" : "Plan Trip"}<ArrowRight aria-hidden="true" />
               </Button>
             </form>
             {error && <Alert className="notice" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-            {plan && draft !== submitted && <p className="notice pending-edits" role="status">Changes not applied. These results still use the submitted trip.</p>}
+            {plan && draft !== submitted && <p className="notice pending-edits" role="status">Changes Not Applied. These results still use the submitted trip.</p>}
           </section>
-          <section className="comparison" aria-label="Trip results">
-            <div className="section-title"><PathArrow width={19} height={19} aria-hidden="true" /><h2>Route comparison</h2>
-              {plan && <Button asChild variant="outline" size="sm" className="map-jump"><a href="#trip-map">View map</a></Button>}
+          <section className="comparison" aria-label="Trip Results">
+            <div className="section-title"><PathArrow width={19} height={19} aria-hidden="true" /><h2>Route Comparison</h2>
+              {plan && <Button asChild variant="outline" size="sm" className="map-jump"><a href="#trip-map">View Map</a></Button>}
             </div>
-            {!plan ? <div className="empty"><MapPin width={22} height={22} aria-hidden="true" /><p>{busy ? "Finding truck routes…" : "Plan the example trip or enter your own two places to compare routes."}</p></div> : <>
+            {!plan ? <div className="empty"><MapPin width={22} height={22} aria-hidden="true" /><p>{busy ? "Finding Truck Routes…" : "Plan the example trip or enter your own two places to compare routes."}</p></div> : <>
               <p className="trip-summary">{plan.origin.name} to {plan.destination.name}<br />
                 {localTime(plan.departure, plan.origin.zone)} · {plan.load.toLocaleString()} lb · {plan.spacing} mi intervals<br />
-                {plan.provider}{plan.provider === "Valhalla" ? " · baseline driving estimates" : " · departure-aware routing"}</p>
+                {plan.provider}{plan.provider === "Valhalla" ? " · Baseline Driving Estimates" : " · Departure-Aware Routing"}</p>
               {plan.routes.length < 3 && <p className="notice">{plan.routes.length} distinct {plan.routes.length === 1 ? "route was" : "routes were"} available.</p>}
               {evaluation ? <Recommendation evaluation={evaluation} onEvidence={inspectCheckpoint} /> :
-                <p className="trip-summary" role="status">{weatherError ? "Weather evaluation unavailable." : "Evaluating checkpoint weather…"}</p>}
+                <p className="trip-summary" role="status">{weatherError ? "Weather Evaluation Unavailable" : "Evaluating Checkpoint Weather…"}</p>}
               <LazyMotion features={loadRouteMotion}>
                 <MotionConfig reducedMotion="user">
                   <LayoutGroup>
@@ -206,7 +206,7 @@ function App() {
               </LazyMotion>
               {weatherError && <Alert className="notice"><AlertDescription>{weatherError}
                 <Button type="button" variant="outline" disabled={retrying.includes("checkpoints")}
-                  onClick={() => void fetchWeather(plan, "checkpoints", tripSequence.current, controller.current?.signal)}>Retry checkpoint weather</Button>
+                  onClick={() => void fetchWeather(plan, "checkpoints", tripSequence.current, controller.current?.signal)}>Retry Checkpoint Weather</Button>
               </AlertDescription></Alert>}
               {route && <div className="desktop-checkpoint"><CheckpointDetails id="checkpoint" route={route}
                 assessment={assessment} index={checkpointIndex} onSelect={selectCheckpoint} /></div>}
@@ -216,22 +216,22 @@ function App() {
         <section className="map-panel" id="trip-map" aria-labelledby="corridor-title">
           <div className="map-heading">
             <div className="section-title"><span className="map-symbol"><CloudSunny width={19} height={19} aria-hidden="true" /></span>
-              <div><h2 id="corridor-title">Corridor forecast</h2>
+              <div><h2 id="corridor-title">Corridor Forecast</h2>
                 {plan && <p className="map-meta">{plan.origin.name} <span aria-hidden="true">→</span><span className="sr-only"> to </span> {plan.destination.name}</p>}
               </div>
             </div>
             {plan && <span className="map-count"><PathArrow width={14} height={14} aria-hidden="true" />{plan.routes.length} {plan.routes.length === 1 ? "route" : "routes"}</span>}
           </div>
           <Suspense fallback={<div className="map-area map-loading" role="status">
-            <RefreshDouble width={18} height={18} aria-hidden="true" className="motion-safe:animate-spin" /> Loading map…
+            <RefreshDouble width={18} height={18} aria-hidden="true" className="motion-safe:animate-spin" /> Loading Map…
           </div>}><TripMap theme={theme} plan={plan} evaluation={evaluation} corridor={corridor} routeId={routeId} hour={hour}
             checkpointIndex={checkpointIndex} focusPoint={focusPoint} onRoute={selectRoute}
             onCheckpoint={index => inspectCheckpoint(routeId, index)} onCell={setCellIndex} /></Suspense>
           {route && <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-            <SheetTrigger asChild><Button type="button" variant="outline" className="mobile-checkpoint">Checkpoint details</Button></SheetTrigger>
+            <SheetTrigger asChild><Button type="button" variant="outline" className="mobile-checkpoint">Checkpoint Details</Button></SheetTrigger>
             <SheetContent side="bottom" className="checkpoint-sheet">
               <SheetHeader>
-                <SheetTitle>Checkpoint weather</SheetTitle>
+                <SheetTitle>Checkpoint Weather</SheetTitle>
                 <SheetDescription>Forecast for the planned arrival time.</SheetDescription>
               </SheetHeader>
               <CheckpointDetails id="mobile-checkpoint" route={route} assessment={assessment} index={checkpointIndex} onSelect={selectCheckpoint} />
@@ -243,18 +243,18 @@ function App() {
               <p role="status">The selected hour is beyond the forecast window. Select an earlier hour.</p>}
             {corridorError && plan && <Alert className="notice"><AlertDescription>{corridorError}
               <Button type="button" variant="outline" disabled={retrying.includes("corridor")}
-                onClick={() => void fetchWeather(plan, "corridor", tripSequence.current, controller.current?.signal)}>Retry weather map</Button>
+                onClick={() => void fetchWeather(plan, "corridor", tripSequence.current, controller.current?.signal)}>Retry Weather Map</Button>
             </AlertDescription></Alert>}
-            {plan && !corridor && !corridorError && <p role="status">Loading corridor weather…</p>}
+            {plan && !corridor && !corridorError && <p role="status">Loading Corridor Weather…</p>}
             {cellIndex !== null && corridor?.cells[cellIndex] && <div className="cell-details">
-              <p>Selected forecast area · +{hour} h</p><WeatherDetails reading={corridor.cells[cellIndex].frames[hour]} />
+              <p>Selected Forecast Area · +{hour} h</p><WeatherDetails reading={corridor.cells[cellIndex].frames[hour]} />
             </div>}
           </ForecastTimeline>
           {route && assessment && <RiskStrip route={route} assessment={assessment} selected={checkpointIndex}
             onSelect={index => inspectCheckpoint(routeId, index)} />}
         </section>
       </div>
-      <footer>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> · Truck routing by <a href="https://www.tomtom.com/">TomTom</a> and <a href="https://valhalla.github.io/valhalla/">Valhalla</a></footer>
+      <footer>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> · Truck Routing by <a href="https://www.tomtom.com/">TomTom</a> and <a href="https://valhalla.github.io/valhalla/">Valhalla</a></footer>
     </main>
   </>
 }
