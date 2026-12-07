@@ -2,6 +2,7 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from math import isfinite
 from threading import BoundedSemaphore, Lock
 from time import monotonic
 from uuid import uuid4
@@ -100,16 +101,20 @@ def trip(request):
     except providers.ProviderError as exc:
         return error(str(exc), exc.status)
     routes, seen = [], set()
-    try:
-        for raw in raw_routes:
+    for raw in raw_routes:
+        try:
             shape = tuple(raw["coordinates"])
-            if shape in seen:
+            if shape in seen or not all(-180 <= lon <= 180 and -90 <= lat <= 90 for lon, lat in shape):
                 continue
-            seen.add(shape)
+            if not all(isfinite(raw[key]) and raw[key] > 0 for key in ("meters", "seconds")):
+                continue
             checks, timing = planning.route_checkpoints(raw, spacing, departure, origin, destination)
-            routes.append({**{k: raw[k] for k in ("coordinates", "meters", "seconds")},
-                           "id": str(len(routes)+1), "checkpoints": checks, "timing": timing})
-    except (KeyError, ValueError, TypeError):
+        except (IndexError, KeyError, OverflowError, TypeError, ValueError):
+            continue
+        seen.add(shape)
+        routes.append({**{k: raw[k] for k in ("coordinates", "meters", "seconds")},
+                       "id": str(len(routes)+1), "checkpoints": checks, "timing": timing})
+    if raw_routes and not routes:
         return error("Routing returned unusable geometry. Try again.", 502)
     if not routes:
         return error("No truck route was found for this trip.", 422)

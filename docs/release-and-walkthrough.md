@@ -15,9 +15,11 @@ Run the [hosted integration checks](integration-and-hosting.md#verification-on-t
 
 ## Local verification before deployment
 
-The updated production build passed the browser checks for recommendation evidence, the forecast slider, mobile focus restoration and keyboard city search. The live local Chicago–Indianapolis trip returned three TomTom routes and complete forecasts at 9, 10 and 10 checkpoints. All 80 corridor cells had complete readings at hours 0, 24 and 48.
+The December 7 release check used a clean export with Node 22.16.0, Python 3.12.11 and production-mode Gunicorn. The build and Blueprint schema check passed. The suite passed 22 backend tests and eight browser tests, including invalid or partial routes, forecast recovery, local time and cargo entry, and narrow-screen interactions. Automated accessibility checks passed in both themes at desktop and phone widths for the form, weather loading, results and departure picker.
 
-On a 1,280 × 900 headless Chrome viewport with device pixel ratio 2, the warmed full-corridor run produced a median frame interval of about 33.3 ms and a 95th percentile of about 33.4 ms before and after the change. The updated map used a 1.5× backing ratio and generated no trip API requests during drag. Initial basemap runs varied. Verify the feel and frame timing in the review browser and with physical touch before claiming an improvement in frame rate. The profile uses a controlled weather overlay and the live basemap.
+The live Chicago–Indianapolis check returned three TomTom routes and full weather at 9, 12 and 9 checkpoints. All 76 corridor cells had complete readings at hours 0, 24 and 48. Valhalla independently returned three usable baseline routes. Panning and scrubbing made zero additional trip API requests.
+
+At 1,280 × 900 and device pixel ratio 2, headless Chrome used a 1.5× map backing ratio. Three five-second drags with the live basemap and a controlled weather overlay had a median and 95th-percentile frame interval of about 16.7 ms. Physical touch and the next hosted deployment remain release checks.
 
 ```sh
 cd frontend
@@ -38,9 +40,17 @@ HAULCAST_PROFILE=1 npx playwright test --grep @profile
 
 Choose a departure that keeps the full slider inside forecast coverage. Rehearse with the live trip and the test ready in separate windows. The rule demonstration uses controlled inputs regardless of the weather on recording day.
 
+The December 7 forecast check found these live examples. Recheck them before recording because the forecasts and routes can change. Use departure times in the origin’s local zone and 10-mile checkpoints.
+
+| Example | Trip and departure | Observed result |
+| --- | --- | --- |
+| Load-sensitive wind | Cheyenne to Laramie, Wyoming, December 9 at 7:00 AM MST | Departure wind of 49.6 mph. At 30,000 lb, Route 2 was recommended. At 30,001 lb, all routes were blocked. |
+| Rain and route choice | Forks to Port Angeles, Washington, December 8 at 3:00 AM PST, 30,000 lb | Route 1 had Severe rain at Mile 10 (0.55 in/hr). The recommended Route 3 had 0.06 in/hr at its Mile 10. |
+| Snow | Government Camp to Sandy, Oregon, December 10 at 3:00 PM PST, 30,000 lb | The departure checkpoint showed 1.24 in/hr snowfall and High risk. |
+
 ## Submission
 
-- [ ] Verify the GitHub repository opens with the reviewer's intended permissions and the README identifies the deployed revision.
+- [ ] Verify the reviewer can open the GitHub repository and that its release revision matches the active Render deploy.
 - [ ] Open the hosted application in a fresh browser and complete a trip. Check narrow-screen text and map availability.
 - [ ] Play the shared Loom from the beginning, check audio and legibility, and confirm the duration falls within 5–10 minutes.
 - [ ] Enter the three verified URLs in the questionnaire linked from Spotter's assessment email. Keep the submission confirmation once sent.

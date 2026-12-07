@@ -155,6 +155,7 @@ function App() {
     transition: layoutTransition,
   }
   return <>
+    <a className="sr-only focus:not-sr-only skip-link" href="#main-content">Skip to Trip Planner</a>
     <header className="top">
       <div className="brand"><span className="brand-mark"><Truck width={21} height={21} aria-hidden="true" /></span>HaulCast</div>
       <div className="top-actions">
@@ -166,7 +167,7 @@ function App() {
         </Button>
       </div>
     </header>
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <LazyMotion features={loadRouteMotion}>
         <MotionConfig reducedMotion="user">
           <LayoutGroup>

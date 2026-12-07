@@ -1,5 +1,3 @@
-tter 
-
 # **Full Stack Developer** 
 
 Weather-Aware Truck Routing 

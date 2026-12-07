@@ -5,6 +5,33 @@ from .planning import MILE, classify, exposure, forecast_at, recommendation, rou
 
 
 class CheckpointRiskTests(TestCase):
+    def test_risk_bands_include_shared_boundaries_and_strict_load_cutoffs(self):
+        for wind, rain, snow, load, expected in (
+            (24.9, 0, 0, 30_000, 0), (25, 0, 0, 30_000, 1),
+            (35, 0, 0, 40_000, 2), (35, 0, 0, 40_001, 3),
+            (45, 0, 0, 30_000, 3), (45, 0, 0, 30_001, 4),
+            (55, 0, 0, 1, 4),
+            (0, .10, 0, 30_000, 1), (0, .25, 0, 30_000, 2), (0, .50, 0, 30_000, 3),
+            (0, 0, .50, 30_000, 1), (0, 0, 1, 30_000, 2), (0, 0, 2, 30_000, 3),
+        ):
+            with self.subTest(wind=wind, rain=rain, snow=snow, load=load):
+                self.assertEqual(classify(wind, rain, snow, load)["level"], expected)
+
+    def test_recommendation_uses_all_tie_breakers_in_order(self):
+        results = [{"id": route, "intervals": []} for route in ("1", "2")]
+        for first, second, criterion in (
+            ((0, 20, 2, 100), (1, 0, 0, 50), "severeMiles"),
+            ((0, 1, 2, 100), (0, 2, 0, 50), "highMiles"),
+            ((0, 0, .5, 100), (0, 0, .75, 50), "averageRisk"),
+            ((0, 0, 0, 50), (0, 0, 0, 100), "driveSeconds"),
+        ):
+            with self.subTest(criterion=criterion):
+                winners, comparison = recommendation(results, {"1": first, "2": second})
+                self.assertEqual(winners, ["1"])
+                self.assertEqual(comparison["criterion"], criterion)
+        self.assertEqual(recommendation(results, {"1": (0, 0, 0, 50), "2": (0, 0, 0, 50)}),
+                         (["1", "2"], None))
+
     def test_provider_precipitation_at_strict_upper_boundaries(self):
         target = datetime(2026, 12, 7, 10, tzinfo=timezone.utc)
         stamp = "2026-12-07T10:00"
@@ -51,6 +78,16 @@ class CheckpointRiskTests(TestCase):
                            [{"level": value, "missing": []} for value in (0, 2, 3, 0)])
         for actual, expected in zip(risk["riskMiles"], (18.5, 0, 25, 18.5, 0, 0)):
             self.assertAlmostEqual(actual, expected)
+
+    def test_unusable_progress_uses_approximate_timing(self):
+        departure = datetime(2026, 12, 7, 14, tzinfo=timezone.utc)
+        checkpoints, timing = route_checkpoints({
+            "coordinates": [(-87.65, 41.85), (-87.45, 41.6), (-87.30, 41.2)],
+            "meters": 50 * MILE, "seconds": 3_600,
+            "anchors": [(1.5, 600), (1, None), (None, None)],
+        }, 25, departure, {"zone": "America/Chicago"}, {"zone": "America/Chicago"})
+        self.assertEqual(timing, "approximate")
+        self.assertEqual(checkpoints[1]["arrival"], "2026-12-07T14:30:00+00:00")
 
     def test_three_route_recommendation_changes_after_one_pound(self):
         for load, winner, decisive in ((30000, "1", "driveSeconds"), (30001, "2", "severeMiles")):

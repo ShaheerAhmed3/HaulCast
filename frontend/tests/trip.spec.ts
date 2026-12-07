@@ -100,6 +100,35 @@ test("the desktop workspace rearranges when routes arrive and stays arranged on 
   await expect(page.getByRole("heading", { name: "Estimated Exposure" })).toBeVisible()
 })
 
+test("route details survive independent weather failures and retries", async ({ page }) => {
+  const requests = await mockTrip(page)
+  let checkpointAttempts = 0
+  let corridorAttempts = 0
+  await page.route("**/api/trips/demo/checkpoints/", route => ++checkpointAttempts === 1
+    ? route.fulfill({ status: 502, json: { error: "Checkpoint forecast unavailable." } }) : route.fallback())
+  await page.route("**/api/trips/demo/corridor/", route => ++corridorAttempts === 1
+    ? route.fulfill({ status: 502, json: { error: "Corridor forecast unavailable." } }) : route.fallback())
+  await page.goto("/")
+  await page.getByRole("button", { name: "Plan Trip" }).click()
+  const comparison = page.getByRole("region", { name: "Trip Results" })
+  const selected = comparison.getByRole("button", { name: /^Route 3/ })
+  await selected.click()
+  await expect(selected).toHaveAttribute("aria-pressed", "true")
+  await expect(comparison.getByText(/Weather Evaluation Unavailable/)).toBeVisible()
+  await page.getByRole("button", { name: "Retry Checkpoint Weather" }).click()
+  await expect(comparison.getByText("< 0.01 in/hr")).toBeVisible()
+  await expect(selected).toHaveAttribute("aria-pressed", "true")
+  await expect(comparison.getByRole("button", { name: /Route 2 Recommended/ })).toBeVisible()
+  const slider = page.getByRole("slider", { name: "Forecast Hour" })
+  await expect(slider).toBeDisabled()
+  await page.getByRole("button", { name: "Retry Weather Map" }).click()
+  await expect(slider).toBeEnabled()
+  expect(requests.filter(path => path === "/api/trips/")).toHaveLength(1)
+  await page.getByRole("textbox", { name: "Cargo Weight" }).fill("40000")
+  await expect(page.getByText(/Changes Not Applied/)).toBeVisible()
+  await expect(comparison.getByText(/30,001 lb/)).toBeVisible()
+})
+
 test("the picker submits origin-local time and cargo stays an exact number of pounds", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-07T23:30:00Z"))
   await mockTrip(page)
@@ -184,6 +213,8 @@ test("city search accepts a keyboard selection from provider results", async ({ 
   await mockTrip(page)
   await page.goto("/")
   const origin = page.getByRole("combobox", { name: "From" })
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("link", { name: "Skip to Trip Planner" })).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(page.getByRole("button", { name: "Switch to Light Mode" })).toBeFocused()
   await page.keyboard.press("Tab")

@@ -2,9 +2,11 @@
 
 Weather-aware truck route planning for the contiguous United States. Compare routes by forecast risk at checkpoint arrival times and explore the corridor forecast from departure through +48 hours.
 
+[Open the hosted demo](https://haulcast-zd6z.onrender.com/) and select **Plan Trip** to try the editable Chicago–Indianapolis example.
+
 ## Run locally
 
-Use Python 3.12 or newer and Node 22. Create a local key file, install dependencies, build the frontend, and start Django.
+The deployment uses Python 3.12 and Node 22. Install dependencies, build the frontend and start Django.
 
 ```sh
 python3 -m venv .venv
@@ -22,7 +24,7 @@ The [Render blueprint](render.yaml) builds the client and runs Django on one fre
 
 ## Routing and weather
 
-TomTom is the primary truck router. Valhalla provides baseline routes on temporary primary failures. Open-Meteo provides weather and city/ZIP lookup. OpenFreeMap supplies the basemap and its attribution. The chosen cargo weight feeds weather risk rules. Truck routing uses a generic commercial vehicle profile. Checkpoints report estimated arrival weather, and the map timeline shows area-wide risk at the selected forecast hour.
+TomTom is the primary truck router. Valhalla provides baseline routes on temporary primary failures. The app requests up to three distinct routes and shows the number the provider can supply. Open-Meteo provides weather and city/ZIP lookup. OpenFreeMap supplies the basemap and its attribution. The chosen cargo weight feeds weather risk rules. Truck routing uses a generic commercial vehicle profile. Checkpoints report estimated arrival weather, and the map timeline shows area-wide risk at the selected forecast hour.
 
 See the [decision log](docs/decisions.md) and [release checks](docs/release-and-walkthrough.md) for scoring rules, assumptions, verification and walkthrough details.
 

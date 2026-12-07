@@ -1,4 +1,6 @@
-/.env.local
+/.env
+/.env.*
+/docs/inital-requirements.pdf
 /.venv/
 /frontend/node_modules/
 /frontend/dist/

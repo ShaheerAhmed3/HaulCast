@@ -78,15 +78,25 @@ def tomtom_routes(origin, destination, departure):
         "departAt": departure.isoformat(), "maxAlternatives": 2, "traffic": "true",
         "routeRepresentation": "polyline", "extendedRouteRepresentation": "travelTime",
     }, no_route_codes=("NO_ROUTE_FOUND",))
-    return [
-        {
-            "coordinates": [(p["longitude"], p["latitude"]) for leg in r["legs"] for p in leg["points"]],
-            "meters": r["summary"]["lengthInMeters"],
-            "seconds": r["summary"]["travelTimeInSeconds"],
-            "anchors": [(p["pointIndex"], p["travelTimeInSeconds"]) for p in r.get("progress", [])],
-        }
-        for r in data.get("routes", [])
-    ]
+    candidates = data["routes"]
+    if not isinstance(candidates, list):
+        raise ValueError("Unexpected TomTom route list.")
+    routes = []
+    for route in candidates:
+        try:
+            coordinates = [(point["longitude"], point["latitude"])
+                           for leg in route["legs"] for point in leg["points"]]
+            summary = route["summary"]
+            meters, seconds = summary["lengthInMeters"], summary["travelTimeInSeconds"]
+        except (KeyError, TypeError):
+            continue
+        progress = route.get("progress")
+        anchors = [(point.get("pointIndex"), point.get("travelTimeInSeconds"))
+                   for point in progress if isinstance(point, dict)] if isinstance(progress, list) else []
+        routes.append({"coordinates": coordinates, "meters": meters, "seconds": seconds, "anchors": anchors})
+    if candidates and not routes:
+        raise ValueError("TomTom returned no readable routes.")
+    return routes
 
 
 def decode_polyline(value):
@@ -117,7 +127,7 @@ def valhalla_routes(origin, destination):
         time.sleep(max(0, last_valhalla_request + 1.05 - time.monotonic()))
         last_valhalla_request = time.monotonic()
         client_id = settings.ALLOWED_HOSTS[-1] if len(settings.ALLOWED_HOSTS) > 2 else "HaulCast-local"
-        data = fetch("https://valhalla1.openstreetmap.de/route", {"json": json.dumps(payload)},
+        data = fetch("https://valhalla1.openstreetmap.de/route", {"json": json.dumps(payload, separators=(",", ":"))},
                      headers={"X-Client-Id": client_id, "User-Agent": client_id}, no_route_codes=(442,))
     routes = []
     for item in [data, *data.get("alternates", [])]:
@@ -140,7 +150,13 @@ def truck_routes(origin, destination, departure):
     except ProviderError as exc:
         if not exc.fallback:
             raise
+    except (AttributeError, KeyError, TypeError, ValueError):
+        # Use the fallback when the primary response cannot be decoded.
+        pass
+    try:
         return "Valhalla", valhalla_routes(origin, destination)
+    except (AttributeError, KeyError, StopIteration, TypeError, ValueError) as exc:
+        raise ProviderError("Routing returned unusable data. Try planning the trip again.") from exc
 
 
 def hourly_forecast(points, start, end):

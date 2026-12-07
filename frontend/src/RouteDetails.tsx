@@ -11,6 +11,7 @@ function measurement(value: number | null, digits: number, units: string, cutoff
   if (value === null) return "Unavailable"
   const rounded = value.toFixed(digits)
   const boundary = Number(rounded)
+  if (!partial && value > 0 && boundary === 0) return `< ${(10 ** -digits).toFixed(digits)} ${units}`
   const relation = cutoffs.includes(boundary) && boundary !== value
     ? (value < boundary ? "< " : "> ") : ""
   return `${partial ? "≥ " + value.toPrecision(4) : relation + rounded} ${units}`

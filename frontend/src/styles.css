@@ -85,6 +85,8 @@ button:not(:disabled), [role="slider"] { cursor: pointer; }
 a:not([data-slot="button"]):focus-visible {
   outline: 2px solid var(--accent); outline-offset: 3px;
 }
+.skip-link:focus { position: fixed; z-index: 60; inset: .75rem auto auto .75rem;
+  padding: .5rem .75rem; border-radius: .5rem; background: var(--surface); color: var(--foreground); }
 .top { height: 3.8rem; display: flex; align-items: center; justify-content: space-between;
   padding-inline: max(1.5rem, calc((100vw - 100rem)/2)); border-bottom: 1px solid var(--border); background: var(--surface); }
 .brand { display: flex; align-items: center; gap: .65rem; font-size: 1.22rem; font-weight: 720; letter-spacing: -.045em; }
@@ -92,7 +94,8 @@ a:not([data-slot="button"]):focus-visible {
   border: 1px solid var(--field-border); border-radius: .55rem; }
 .top-label { color: var(--muted); font-size: .8125rem; }
 .top-actions { display: flex; align-items: center; gap: .8rem; }
-.theme-toggle { color: var(--foreground); background: var(--inset); border-color: var(--field-border); }
+.theme-toggle { color: var(--foreground); background: var(--inset); border-color: var(--field-border);
+  transition-property: border-color, box-shadow; }
 main { width: min(calc(100% - 3rem), 100rem); margin-inline: auto; }
 .intro { margin-bottom: 1.1rem; }
 h1 { font-size: clamp(1.75rem, 2.5vw, 2.15rem); font-weight: 710; letter-spacing: -.061em; line-height: 1.03; }
@@ -301,6 +304,7 @@ h2 { font-size: 1rem; font-weight: 670; letter-spacing: -.025em; }
 .forecast-jumps button:first-child { justify-self: start; }
 .forecast-jumps button:last-child { justify-self: end; }
 .forecast-jumps button[aria-pressed="true"] { color: var(--foreground); background: var(--highlight); }
+.forecast-jumps button:disabled { opacity: 1; color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: .375rem .875rem; margin-top: .7rem; padding: .65rem 0 0;
   border-top: 1px solid var(--border); color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: .3rem; font-size: .75rem; }

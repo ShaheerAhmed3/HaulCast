@@ -16,7 +16,7 @@ export async function mockTrip(page: Page) {
     }
   })
   const calls: string[] = []
-  const mild = { level: 0, causes: [], missing: [], wind: 10, rain: 0, snow: 0, windRule: null }
+  const mild = { level: 0, causes: [], missing: [], wind: 10, rain: 0.1 / 25.4, snow: 0, windRule: null }
   const severe = { ...mild, level: 3, causes: ["Snow"], snow: 2.2 }
   const blocked = { ...mild, level: 4, causes: ["Wind"], wind: 48, windRule: "45 to under 55 mph with cargo over 30,000 lb" }
   const cells = Array.from({ length: 84 }, (_, i) => {

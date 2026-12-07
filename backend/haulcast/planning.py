@@ -51,8 +51,8 @@ def route_checkpoints(raw, spacing, departure, origin, destination):
     lengths = [d / cumulative[-1] * meters for d in cumulative]
     lengths[-1] = meters
     anchors = {position: elapsed for i, elapsed in raw["anchors"]
-               if 0 <= i < len(lengths) and 0 < (position := lengths[i]) < meters
-               and 0 <= elapsed <= duration}
+               if type(i) is int and 0 <= i < len(lengths) and 0 < (position := lengths[i]) < meters
+               and type(elapsed) in (int, float) and 0 <= elapsed <= duration}
     timed = sorted({0: 0, **anchors, meters: duration}.items())
     if any(a[1] > b[1] for a, b in zip(timed, timed[1:])):
         timed = [(0, 0), (meters, duration)]

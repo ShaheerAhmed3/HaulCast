@@ -2,7 +2,7 @@
 
 For improvements to the shipped assessment, see the [prioritized review of the live app, risk rules and reviewer walkthrough](assessment-improvements.md).
 
-The driver needs to choose between routes for a specific departure and load, see the reason for the recommendation, and explore how weather across the trip area changes over 48 hours. Spotter assigns 40% to routing, weather, risk and recommendation logic, 40% to interface and map performance, 15% to code quality and 5% to documentation and the walkthrough. The email caps the entire assessment at four days and 16 work hours, including planning and delivery. [Assessment brief](inital-requirements.pdf)
+The driver needs to choose between routes for a specific departure and load, see the reason for the recommendation, and explore how weather across the trip area changes over 48 hours. Spotter assigns 40% to routing, weather, risk and recommendation logic, 40% to interface and map performance, 15% to code quality and 5% to documentation and the walkthrough. The email caps the entire assessment at four days and 16 work hours, including planning and delivery. [Assessment brief](initial-requirements.md)
 
 ## How to plan each module
 
@@ -50,4 +50,4 @@ These are cumulative work-hour targets from the start of the assessment. Deduct 
 - **Frontend.** Use React, TypeScript, Vite, Tailwind CSS for layout, and shadcn/ui for selected controls. This keeps design time focused on the map and route comparison. [shadcn/ui Vite guide](https://ui.shadcn.com/docs/installation/vite)
 - **Backend.** Django is required. Start with a small JSON API and Python functions for risk and ranking. Choose persistence only if an accepted user story needs it. Use Django’s test runner for the rules and a small browser test for the primary trip.
 - **Map and data.** Use TomTom for departure-aware truck routing with Valhalla as a whole-trip fallback. Use Open-Meteo for city or ZIP search and forecasts, and MapLibre with OpenFreeMap for the map. Deploy on a single free Render service. Cargo weight belongs to Spotter’s weather rules. A routing provider’s gross vehicle weight field has a different meaning. [Provider decisions and checks](provider-feasibility.md)
-- **Delivery.** Use the available frontend UI engineering skill when building the interface and the web design guidelines skill when reviewing it. Browser tools can check the actual map. GitHub integration is optional for pull requests and CI. Routing and hosting credentials are separate from Codex plugins and depend on the selected services.
+- **Delivery.** Verify the production build in a browser and run the automated checks. Keep routing and deployment credentials in their respective service configurations.
