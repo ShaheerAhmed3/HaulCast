@@ -1,4 +1,5 @@
 import { Activity, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, ShieldAlert } from "lucide-react"
+import * as m from "motion/react-m"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -70,19 +71,22 @@ export function RouteCard({ route, assessment, active, winner, tied, onSelect, o
   const hazard = assessment?.readings.findIndex(reading => reading.level === 4) ?? -1
   const anyWeather = assessment?.readings.some(reading => reading.level !== null)
   return <Card className={`route-card${active ? " selected" : ""}`}>
+    {active && <m.span className="route-selection" layoutId="selected-route-rail" aria-hidden="true"
+      transition={{ type: "spring", stiffness: 420, damping: 35 }} />}
     <Button type="button" variant="ghost" className="route-option" aria-pressed={active} onClick={onSelect}>
       <span className="route-option-title"><strong>Route {route.id}</strong>
         {winner && <Badge>{tied ? "Tied for first" : "Recommended"}</Badge>}
-        {assessment?.status === "blocked" && <Badge variant="destructive"><ShieldAlert />No Travel</Badge>}
+        {assessment?.status === "blocked" && <Badge variant="outline" className="blocked-badge"><ShieldAlert />No Travel</Badge>}
         {assessment?.status === "incomplete" && <Badge variant="secondary"><CircleAlert />Incomplete</Badge>}
       </span>
-      <span className="route-stats">{duration(route.seconds)} <small>· {miles(route.meters)} mi</small></span>
+      <span className="route-stats">{duration(route.seconds)} <small>{miles(route.meters)} mi</small></span>
       <small>{assessment ? anyWeather ? `${assessment.complete}/${route.checkpoints.length} checkpoints fully forecast`
         : "Forecast unavailable" : "Weather pending"}</small>
       {anyWeather && assessment && <small>
         {assessment.riskMiles[5] > 0
           ? `${assessment.riskMiles[5].toFixed(1)} mi with incomplete coverage`
-          : `${assessment.riskMiles[3].toFixed(1)} Severe mi · ${assessment.riskMiles[2].toFixed(1)} High mi`}
+          : assessment.status === "blocked" ? `${assessment.riskMiles[4].toFixed(1)} No Travel mi`
+            : `${assessment.riskMiles[3].toFixed(1)} Severe mi · ${assessment.riskMiles[2].toFixed(1)} High mi`}
       </small>}
       {!!assessment?.beyondHorizon && <small>Some arrivals exceed the forecast window. Try an earlier departure.</small>}
     </Button>

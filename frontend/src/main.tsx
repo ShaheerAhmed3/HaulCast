@@ -1,4 +1,5 @@
-import { ArrowRight, CloudSun, MapPin, Route as RouteIcon, Truck } from "lucide-react"
+import { ArrowRight, CloudSun, LoaderCircle, MapPin, Route as RouteIcon, Truck } from "lucide-react"
+import { LazyMotion, LayoutGroup, MotionConfig } from "motion/react"
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { api, localTime, type Corridor, type Evaluation, type Place, type Plan, type Point } from "./api"
@@ -11,9 +12,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import "@fontsource-variable/geist"
 import "./styles.css"
 
 const TripMap = lazy(() => import("./TripMap").then(module => ({ default: module.TripMap })))
+const loadRouteMotion = () => import("./routeMotion").then(module => module.default)
 
 const chicago = { name: "Chicago, Illinois", lat: 41.85003, lon: -87.65005, zone: "America/Chicago" }
 const indianapolis = { name: "Indianapolis, Indiana", lat: 39.76838, lon: -86.15804, zone: "America/Indiana/Indianapolis" }
@@ -134,53 +137,75 @@ function App() {
     <header className="top"><div className="brand"><span className="brand-mark"><Truck size={21} /></span>HaulCast</div>
       <span className="top-label">Truck route weather</span></header>
     <main>
-      <section className="intro"><h1>Plan a trip</h1><p>Compare truck routes by the weather you’ll encounter along the way.</p></section>
-      <form className="trip-form" onSubmit={submit}>
-        <PlaceField label="From" place={origin} onChange={setOrigin} />
-        <PlaceField label="To" place={destination} onChange={setDestination} />
-        <div><Label htmlFor="departure">Departure · origin time</Label>
-          <Input id="departure" className="trip-input" type="datetime-local" required value={departure} onChange={e => setDeparture(e.target.value)} /></div>
-        <div><Label htmlFor="load">Cargo (lb)</Label><Input id="load" className="trip-input" type="number" required min="1" max="200000"
-          value={load} onChange={e => setLoad(e.target.value)} /></div>
-        <div><Label htmlFor="spacing">Checkpoints</Label>
-          <Select value={String(spacing)} onValueChange={value => setSpacing(Number(value))}>
-            <SelectTrigger id="spacing" className="trip-input"><SelectValue /></SelectTrigger>
-            <SelectContent>{[10, 25, 50].map(n => <SelectItem key={n} value={String(n)}>{n} mi</SelectItem>)}</SelectContent>
-          </Select></div>
-        <Button type="submit" size="lg" disabled={busy && !plan}>{busy && !plan ? "Finding routes…" : "Plan trip"}<ArrowRight size={17} /></Button>
-      </form>
-      {error && <Alert className="notice" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      {plan && draft !== submitted && <p className="notice" role="status">Changes not applied. These results still use the submitted trip.</p>}
-      <section className="workspace" aria-label="Trip results">
-        <aside className="comparison">
-          <div className="section-title"><RouteIcon size={19} /><h2>Route comparison</h2>
-            {plan && <Button asChild variant="outline" size="sm" className="map-jump"><a href="#trip-map">View map</a></Button>}
-          </div>
-          {!plan ? <div className="empty"><MapPin size={22} /><p>{busy ? "Finding truck routes…" : "Plan the example trip or enter your own two places to compare routes."}</p></div> : <>
-            <p className="trip-summary">{plan.origin.name} to {plan.destination.name}<br />
-              {localTime(plan.departure, plan.origin.zone)} · {plan.load.toLocaleString()} lb · {plan.spacing} mi intervals<br />
-              {plan.provider}{plan.provider === "Valhalla" ? " · baseline driving estimates" : " · departure-aware routing"}</p>
-            {plan.routes.length < 3 && <p className="notice">{plan.routes.length} distinct {plan.routes.length === 1 ? "route was" : "routes were"} available.</p>}
-            {evaluation ? <Recommendation evaluation={evaluation} onEvidence={inspectCheckpoint} /> :
-              <p className="trip-summary" role="status">{weatherError ? "Weather evaluation unavailable." : "Evaluating checkpoint weather…"}</p>}
-            <div className="route-list">
-              {plan.routes.map(r => <RouteCard key={r.id} route={r}
-                assessment={evaluation?.routes.find(item => item.id === r.id)} active={r.id === routeId}
-                winner={!!evaluation?.winners.includes(r.id)} tied={(evaluation?.winners.length ?? 0) > 1}
-                onSelect={() => selectRoute(r.id)} onEvidence={index => inspectCheckpoint(r.id, index)} />)}
+      <div className="workspace">
+        <aside className="planner" aria-label="Trip planner">
+          <section className="trip-setup" aria-labelledby="plan-title">
+            <div className="intro"><h1 id="plan-title">Plan a trip</h1><p>Compare routes by weather at arrival.</p></div>
+            <form className="trip-form" onSubmit={submit}>
+              <div className="place-pair">
+                <PlaceField label="From" place={origin} onChange={setOrigin} />
+                <PlaceField label="To" place={destination} onChange={setDestination} />
+              </div>
+              <div className="departure-field"><Label htmlFor="departure">Departure <span>· origin time</span></Label>
+                <Input id="departure" className="trip-input" type="datetime-local" required value={departure} onChange={e => setDeparture(e.target.value)} /></div>
+              <div><Label htmlFor="load">Cargo (lb)</Label><Input id="load" className="trip-input" type="number" required min="1" max="200000"
+                value={load} onChange={e => setLoad(e.target.value)} /></div>
+              <div><Label htmlFor="spacing">Checkpoints</Label>
+                <Select value={String(spacing)} onValueChange={value => setSpacing(Number(value))}>
+                  <SelectTrigger id="spacing" className="trip-input"><SelectValue /></SelectTrigger>
+                  <SelectContent>{[10, 25, 50].map(n => <SelectItem key={n} value={String(n)}>{n} mi</SelectItem>)}</SelectContent>
+                </Select></div>
+              <Button className="plan-button" type="submit" size="lg" disabled={busy && !plan}>
+                {busy && !plan ? "Finding routes…" : "Plan trip"}<ArrowRight size={17} />
+              </Button>
+            </form>
+            {error && <Alert className="notice" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+            {plan && draft !== submitted && <p className="notice pending-edits" role="status">Changes not applied. These results still use the submitted trip.</p>}
+          </section>
+          <section className="comparison" aria-label="Trip results">
+            <div className="section-title"><RouteIcon size={19} /><h2>Route comparison</h2>
+              {plan && <Button asChild variant="outline" size="sm" className="map-jump"><a href="#trip-map">View map</a></Button>}
             </div>
-            {weatherError && <Alert className="notice"><AlertDescription>{weatherError}
-              <Button type="button" variant="outline" disabled={retrying.includes("checkpoints")}
-                onClick={() => void fetchWeather(plan, "checkpoints", tripSequence.current, controller.current?.signal)}>Retry checkpoint weather</Button>
-            </AlertDescription></Alert>}
-            {route && <div className="desktop-checkpoint"><CheckpointDetails id="checkpoint" route={route}
-              assessment={assessment} index={checkpointIndex} onSelect={selectCheckpoint} /></div>}
-          </>}
+            {!plan ? <div className="empty"><MapPin size={22} /><p>{busy ? "Finding truck routes…" : "Plan the example trip or enter your own two places to compare routes."}</p></div> : <>
+              <p className="trip-summary">{plan.origin.name} to {plan.destination.name}<br />
+                {localTime(plan.departure, plan.origin.zone)} · {plan.load.toLocaleString()} lb · {plan.spacing} mi intervals<br />
+                {plan.provider}{plan.provider === "Valhalla" ? " · baseline driving estimates" : " · departure-aware routing"}</p>
+              {plan.routes.length < 3 && <p className="notice">{plan.routes.length} distinct {plan.routes.length === 1 ? "route was" : "routes were"} available.</p>}
+              {evaluation ? <Recommendation evaluation={evaluation} onEvidence={inspectCheckpoint} /> :
+                <p className="trip-summary" role="status">{weatherError ? "Weather evaluation unavailable." : "Evaluating checkpoint weather…"}</p>}
+              <LazyMotion features={loadRouteMotion}>
+                <MotionConfig reducedMotion="user">
+                  <LayoutGroup>
+                    <div className="route-list">
+                      {plan.routes.map(r => <RouteCard key={r.id} route={r}
+                        assessment={evaluation?.routes.find(item => item.id === r.id)} active={r.id === routeId}
+                        winner={!!evaluation?.winners.includes(r.id)} tied={(evaluation?.winners.length ?? 0) > 1}
+                        onSelect={() => selectRoute(r.id)} onEvidence={index => inspectCheckpoint(r.id, index)} />)}
+                    </div>
+                  </LayoutGroup>
+                </MotionConfig>
+              </LazyMotion>
+              {weatherError && <Alert className="notice"><AlertDescription>{weatherError}
+                <Button type="button" variant="outline" disabled={retrying.includes("checkpoints")}
+                  onClick={() => void fetchWeather(plan, "checkpoints", tripSequence.current, controller.current?.signal)}>Retry checkpoint weather</Button>
+              </AlertDescription></Alert>}
+              {route && <div className="desktop-checkpoint"><CheckpointDetails id="checkpoint" route={route}
+                assessment={assessment} index={checkpointIndex} onSelect={selectCheckpoint} /></div>}
+            </>}
+          </section>
         </aside>
-        <section className="map-panel" id="trip-map">
-          <div className="map-heading"><div className="section-title"><CloudSun size={20} /><h2>Corridor forecast</h2></div>
-            {plan && <span className="map-meta">All returned routes</span>}</div>
-          <Suspense fallback={<div className="map-area" role="status">Loading map…</div>}><TripMap plan={plan} evaluation={evaluation} corridor={corridor} routeId={routeId} hour={hour}
+        <section className="map-panel" id="trip-map" aria-labelledby="corridor-title">
+          <div className="map-heading">
+            <div className="section-title"><span className="map-symbol"><CloudSun size={19} /></span>
+              <div><h2 id="corridor-title">Corridor forecast</h2>
+                {plan && <p className="map-meta">{plan.origin.name} <span aria-hidden="true">→</span><span className="sr-only"> to </span> {plan.destination.name}</p>}
+              </div>
+            </div>
+            {plan && <span className="map-count"><RouteIcon size={14} />{plan.routes.length} {plan.routes.length === 1 ? "route" : "routes"}</span>}
+          </div>
+          <Suspense fallback={<div className="map-area map-loading" role="status">
+            <LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" /> Loading map…
+          </div>}><TripMap plan={plan} evaluation={evaluation} corridor={corridor} routeId={routeId} hour={hour}
             checkpointIndex={checkpointIndex} focusPoint={focusPoint} onRoute={selectRoute}
             onCheckpoint={index => inspectCheckpoint(routeId, index)} onCell={setCellIndex} /></Suspense>
           {route && <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -209,7 +234,7 @@ function App() {
           {route && assessment && <RiskStrip route={route} assessment={assessment} selected={checkpointIndex}
             onSelect={index => inspectCheckpoint(routeId, index)} />}
         </section>
-      </section>
+      </div>
       <footer>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> · Truck routing by <a href="https://www.tomtom.com/">TomTom</a> and <a href="https://valhalla.github.io/valhalla/">Valhalla</a></footer>
     </main>
   </>

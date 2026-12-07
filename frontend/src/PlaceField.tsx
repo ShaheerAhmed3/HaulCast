@@ -29,7 +29,7 @@ export function PlaceField({ label, place, onChange }: {
     return () => { clearTimeout(timer); controller.abort() }
   }, [text, place, open])
 
-  return <div>
+  return <div className="place-field">
     <Label htmlFor={id}>{label}</Label>
     <Combobox items={matches} value={place} inputValue={text} open={open} onOpenChange={setOpen}
       filter={null} itemToStringLabel={item => item.name}
