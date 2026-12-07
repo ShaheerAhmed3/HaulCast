@@ -4,12 +4,13 @@ import * as m from "motion/react-m"
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react"
 import { createRoot } from "react-dom/client"
 import { api, localTime, type Corridor, type Evaluation, type Place, type Plan, type Point } from "./api"
+import { CargoField, parseCargoWeight } from "./CargoField"
+import { DepartureField, originDateTime } from "./DepartureField"
 import { ForecastTimeline } from "./ForecastTimeline"
 import { PlaceField } from "./PlaceField"
 import { CheckpointDetails, Recommendation, RiskStrip, RouteCard, WeatherDetails } from "./RouteDetails"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
@@ -23,18 +24,13 @@ const layoutTransition = { layout: { type: "spring", stiffness: 250, damping: 29
 const chicago = { name: "Chicago, Illinois", lat: 41.85003, lon: -87.65005, zone: "America/Chicago" }
 const indianapolis = { name: "Indianapolis, Indiana", lat: 39.76838, lon: -86.15804, zone: "America/Indiana/Indianapolis" }
 
-function inputDate(zone: string) {
-  const format = new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit",
-    day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-  return format.format(Date.now() + 60 * 60 * 1000).replace(" ", "T")
-}
-
 function App() {
   const [theme, setTheme] = useState<Theme>(() => document.documentElement.dataset.theme === "light" ? "light" : "dark")
   const [origin, setOrigin] = useState<Place | null>(chicago)
   const [destination, setDestination] = useState<Place | null>(indianapolis)
-  const [departure, setDeparture] = useState(() => inputDate(chicago.zone))
-  const [load, setLoad] = useState("35000")
+  const [departure, setDeparture] = useState(() => originDateTime(chicago.zone, Date.now() + 3_600_000))
+  const [load, setLoad] = useState("35,000")
+  const [cargoValidationShown, setCargoValidationShown] = useState(false)
   const [spacing, setSpacing] = useState(25)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [resultsLayout, setResultsLayout] = useState(false)
@@ -55,7 +51,7 @@ function App() {
   const tripSequence = useRef(0)
   const manuallySelected = useRef(false)
   const controller = useRef<AbortController | null>(null)
-  const form = { origin, destination, departure, load: Number(load), spacing }
+  const form = { origin, destination, departure, load: parseCargoWeight(load), spacing }
   const draft = JSON.stringify(form)
   const route = plan?.routes.find(r => r.id === routeId)
   const assessment = evaluation?.routes.find(r => r.id === routeId)
@@ -100,6 +96,11 @@ function App() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!origin || !destination) { setError("Choose both places from the search results."); return }
+    if (form.load === null) {
+      setCargoValidationShown(true)
+      document.getElementById("load")?.focus()
+      return
+    }
     const sequence = ++tripSequence.current
     controller.current?.abort()
     controller.current = new AbortController()
@@ -179,10 +180,12 @@ function App() {
                     <m.div {...panelMotion}><PlaceField label="From" place={origin} onChange={setOrigin} /></m.div>
                     <m.div {...panelMotion}><PlaceField label="To" place={destination} onChange={setDestination} /></m.div>
                   </div>
-                  <m.div className="departure-field" {...panelMotion}><Label htmlFor="departure">Departure <span>· Origin Time</span></Label>
-                    <Input id="departure" className="trip-input" type="datetime-local" required value={departure} onChange={e => setDeparture(e.target.value)} /></m.div>
-                  <m.div {...panelMotion}><Label htmlFor="load">Cargo (lb)</Label><Input id="load" className="trip-input" type="number" required min="1" max="200000"
-                    value={load} onChange={e => setLoad(e.target.value)} /></m.div>
+                  <m.div className="departure-field" {...panelMotion}>
+                    <DepartureField value={departure} zone={origin?.zone ?? chicago.zone} onChange={setDeparture} />
+                  </m.div>
+                  <m.div {...panelMotion}>
+                    <CargoField value={load} onChange={setLoad} invalid={cargoValidationShown && form.load === null} />
+                  </m.div>
                   <m.div {...panelMotion}><Label htmlFor="spacing">Checkpoints</Label>
                     <Select value={String(spacing)} onValueChange={value => setSpacing(Number(value))}>
                       <SelectTrigger id="spacing" className="trip-input"><SelectValue /></SelectTrigger>

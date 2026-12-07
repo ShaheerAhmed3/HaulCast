@@ -109,6 +109,25 @@ h1 { font-size: clamp(1.75rem, 2.5vw, 2.15rem); font-weight: 710; letter-spacing
 .place-pair > :last-child .place-field::before { background: var(--accent); }
 label { color: var(--foreground); font-size: .76rem; margin-bottom: .38rem; letter-spacing: .006em; }
 .departure-field label span { color: var(--muted); font-weight: 400; }
+.departure-trigger { justify-content: space-between; gap: .45rem; }
+.departure-trigger span { overflow: hidden; text-overflow: ellipsis; }
+.departure-trigger svg { color: var(--muted); }
+.departure-picker { display: flex; flex-direction: column; gap: 0; width: min(19rem, calc(100vw - 1.5rem));
+  overflow-y: auto; overscroll-behavior-y: contain; padding: .75rem;
+  background: var(--surface); border-color: var(--border); border-radius: .75rem; }
+.departure-popover { max-height: var(--radix-popover-content-available-height); }
+.departure-dialog { max-height: calc(100dvh - 1.5rem); }
+.departure-calendar { min-height: 2.25rem; overflow-y: auto; overscroll-behavior-y: contain; }
+.departure-calendar [data-slot="calendar"] { width: fit-content; margin-inline: auto; padding: .125rem 0; background: transparent; }
+.departure-time { flex: none; border-top: 1px solid var(--border); padding-top: .65rem; margin-top: .65rem; }
+.departure-zone { font-size: .75rem; color: var(--muted); font-weight: 600; margin-bottom: .45rem; }
+.departure-clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.departure-clock .trip-input { min-height: 2.15rem; }
+.departure-actions { display: flex; justify-content: flex-end; gap: .4rem; margin-top: .65rem; }
+.cargo-input [data-slot="input-group-control"] { min-width: 0; font-variant-numeric: tabular-nums; }
+.cargo-input [data-slot="input-group-addon"] { padding-right: .55rem; }
+.cargo-input:has([aria-invalid="true"]) { border-color: var(--danger-border); }
+.cargo-error { color: var(--danger-text); font-size: .72rem; margin-top: .35rem; line-height: 1.35; }
 .trip-input { width: 100%; min-width: 0; min-height: 2.55rem; border-radius: .5rem; background: var(--inset);
   border: 1px solid var(--field-border); box-shadow: none; transition: border-color .12s ease; }
 .trip-input:hover { border-color: var(--tick); }
