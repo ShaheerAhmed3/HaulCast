@@ -48,4 +48,6 @@ class ForecastRecoveryTests(SimpleTestCase):
         self.assertEqual(endpoint, "https://weather.example/v1/forecast")
         self.assertEqual(query["latitude"], "41.85000")
         self.assertEqual(query["start_date"], "2026-12-07")
-        self.assertEqual(fetch.call_args.kwargs["headers"], {"Authorization": "Bearer test-secret"})
+        headers = fetch.call_args.kwargs["headers"]
+        self.assertEqual(headers["Authorization"], "Bearer test-secret")
+        self.assertTrue(headers["User-Agent"].startswith("HaulCast/"))

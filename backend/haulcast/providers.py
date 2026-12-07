@@ -166,7 +166,10 @@ def hourly_forecast(points, start, end):
         if not settings.WEATHER_WORKER_TOKEN:
             raise ProviderError("The weather service is missing its access token.", category="configuration")
         endpoint = settings.WEATHER_WORKER_URL
-        headers = {"Authorization": f"Bearer {settings.WEATHER_WORKER_TOKEN}"}
+        headers = {
+            "Authorization": f"Bearer {settings.WEATHER_WORKER_TOKEN}",
+            "User-Agent": "HaulCast/1.0 (https://haulcast-zd6z.onrender.com/)",
+        }
     data = fetch(endpoint, {
         "latitude": ",".join(f"{lat:.5f}" for lon, lat in points),
         "longitude": ",".join(f"{lon:.5f}" for lon, lat in points),
